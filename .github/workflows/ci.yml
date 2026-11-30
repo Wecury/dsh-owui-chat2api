@@ -7,18 +7,59 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # The plugin runs on Windows in practice, and the code it ships does Windows
+    # specific work (process tree kill via taskkill/wmic, UNC and drive-letter path
+    # checks, CRLF-tolerant YAML patching). Ubuntu alone never exercised any of
+    # that, so both are tested.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Node tests (settings-patch + prices)
+      - name: Node tests (host half + wire-level route tests)
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
 
-      - name: Python syntax check (proxy + usage module)
+      - name: Python tests (proxy behaviour over a real socket)
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m py_compile chat2api/chat2api.py chat2api/owui_usage.py
+      - run: python -m unittest discover -s test/python -t . -v
+
+  package:
+    # `npm pack` decides what actually reaches a user, and a missing or stray file
+    # is invisible in a green test run: the plugin still installs, it just lacks a
+    # module it imports (or ships a token). Check the file list, not just the tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pack and inspect the published file list
+        run: node scripts/check-pack.mjs
+
+      - name: The packed tarball installs and loads
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm pack > /dev/null
+          mkdir -p /tmp/packcheck && cd /tmp/packcheck
+          npm init -y > /dev/null
+          npm install "$GITHUB_WORKSPACE"/dsh-owui-chat2api-*.tgz > /dev/null
+          node -e '
+            import("dsh-owui-chat2api").then((mod) => {
+              if (typeof mod.apply !== "function") throw new Error("no apply export");
+              if (!Array.isArray(mod.inject)) throw new Error("no inject export");
+              if (mod.name !== "dsh-owui-chat2api") throw new Error("wrong name: " + mod.name);
+              console.log("host half imports:", mod.name);
+            });
+          '

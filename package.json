@@ -11,7 +11,8 @@
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "check-pack": "node scripts/check-pack.mjs"
   },
   "files": [
     "lib",
