@@ -24,7 +24,13 @@ Usage:
 OpenAI-compatible endpoints:
   GET  /v1/models             list models
   POST /v1/chat/completions   chat completions (stream=true returns SSE)
+  POST /v1/messages           Anthropic Messages API (stream=true returns SSE)
+  POST /v1/responses          OpenAI Responses API (stream=true returns SSE)
   GET  /v1/version            version info
+
+The two extra entry points are translated into the same upstream request shape
+and rendered back by chat2api/owui_ir.py, so the streaming honesty rules (lazy
+headers, cut detection, usage accounting) live in exactly one place.
 
 Thinking-level variants:
   For reasoning models served behind vLLM that honour the OpenAI
@@ -56,6 +62,13 @@ from owui_usage import (SSE_DATA_RE, build_usage_row, effort_cache_get,
                         effort_cache_set, effort_levels_get,
                         extract_usage_block, usage_insert,
                         usage_query)
+# Wire-format translation for the two extra entry points (/v1/messages and
+# /v1/responses). Kept in its own module so the streaming path below stays the
+# single place where the honesty rules (lazy headers, cut detection, usage
+# accounting) live.
+from owui_ir import (IrError, messages_request_to_openai, openai_chunk_to_events,
+                     openai_to_anthropic_message, openai_to_responses_object,
+                     renderer_for, responses_request_to_openai)
 
 
 # Force UTF-8 on stdout/stderr so printing emojis / non-GBK text (e.g. model
@@ -621,6 +634,25 @@ class Handler(BaseHTTPRequestHandler):
                                     "type": "chat2api_error",
                                     "detail": detail}})
 
+    def _dialect_error(self, dialect: str, code: int, message: str, detail=None):
+        """Answer an error in the shape the caller's SDK expects.
+
+        A `/v1/messages` client parses `{"type": "error", "error": {...}}`; handing
+        it the OpenAI envelope makes the SDK report a parse failure instead of the
+        real reason, which is the opposite of what an error message is for.
+        """
+        if dialect == "anthropic":
+            kind = "invalid_request_error" if code < 500 else "api_error"
+            self._json(code, {"type": "error",
+                              "error": {"type": kind, "message": message,
+                                        "detail": detail}})
+            return
+        if dialect == "responses":
+            self._json(code, {"error": {"code": "chat2api_error",
+                                        "message": message, "detail": detail}})
+            return
+        self._error(code, message, detail)
+
     def _html(self, code: int, html: str):
         body = html.encode("utf-8")
         self.send_response(code)
@@ -684,7 +716,10 @@ class Handler(BaseHTTPRequestHandler):
             models = proxy.list_models()
             n = len(models.get("data", [])) if models else 0
             self._json(200, {"status": "ok", "backend": proxy.base_url,
-                             "models": n, "docs": "POST /v1/chat/completions"})
+                             "models": n,
+                             "docs": ("POST /v1/chat/completions | "
+                                      "POST /v1/messages | "
+                                      "POST /v1/responses")})
         elif path == "/v1/version":
             r = requests.get(f"{proxy.base_url}/api/version", timeout=15)
             self._json(200, {"openwebui": r.json() if r.status_code == 200 else None,
@@ -734,6 +769,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in ("/v1/chat/completions", "/api/chat/completions"):
             self._chat()
+        elif path in ("/v1/messages", "/api/messages"):
+            self._chat(dialect="anthropic")
+        elif path in ("/v1/responses", "/api/responses"):
+            self._chat(dialect="responses")
         elif path.startswith("/api/"):
             try:
                 body = self._read_body()
@@ -745,18 +784,41 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._error(404, f"Unknown path: {path}")
 
-    def _chat(self):
+    def _chat(self, dialect: str = "openai"):
+        """Serve one completion, in whichever wire format the caller speaks.
+
+        All three formats run through this single method on purpose. The rules that
+        matter - send no header until the first byte, call a cut stream a cut, and
+        record usage once - are the ones that rot when they are copied, and copying
+        them per format would have meant three places to get them wrong.
+        """
         proxy: Proxy = self.server.proxy
         try:
             body = self._read_body()
         except _BodyError as e:
             # Answer with the real reason (413 oversized, 400 malformed) instead of
             # the old catch-all "missing the messages field".
-            self._error(e.code, e.message)
+            self._dialect_error(dialect, e.code, e.message)
             return
-        if not body.get("messages"):
-            self._error(400, "Request body is missing the messages field")
-            return
+        if dialect == "openai":
+            if not body.get("messages"):
+                self._error(400, "Request body is missing the messages field")
+                return
+            upstream_body = body
+        else:
+            try:
+                upstream_body = (messages_request_to_openai(body) if dialect == "anthropic"
+                                 else responses_request_to_openai(body))
+            except IrError as e:
+                self._dialect_error(dialect, e.code, e.message)
+                return
+            if not body.get("model"):
+                self._dialect_error(dialect, 400, "Request body is missing the model field")
+                return
+            upstream_body["model"] = body["model"]
+            if body.get("stream"):
+                upstream_body["stream"] = True
+        body = upstream_body
 
         # Virtual model -> real model + reasoning effort.
         base, effort = resolve_effort(body.get("model") or "")
@@ -803,7 +865,7 @@ class Handler(BaseHTTPRequestHandler):
                 model=model, status=0, is_stream=stream,
                 latency_ms=latency_ms, body=body,
                 upstream_usage=None, error=f"{type(last_error).__name__}: {str(last_error)[:200]}"))
-            self._error(502, "Upstream request failed", detail)
+            self._dialect_error(dialect, 502, "Upstream request failed", detail)
             return
         latency_ms = int((time.time() - call_start) * 1000)
         if r.status_code != 200:
@@ -817,8 +879,8 @@ class Handler(BaseHTTPRequestHandler):
                 upstream_usage=None,
                 error=f"HTTP {r.status_code}: {r.text[:200]}"))
             r.close()
-            self._error(502, "Upstream request failed",
-                        f"HTTP {r.status_code}: {r.text[:300]}")
+            self._dialect_error(dialect, 502, "Upstream request failed",
+                                f"HTTP {r.status_code}: {r.text[:300]}")
             return
 
         proxy._record_chat(model, stream, 200)
@@ -841,7 +903,12 @@ class Handler(BaseHTTPRequestHandler):
                 latency_ms=latency_ms, body=body,
                 upstream_usage=extract_usage_block(payload),
                 completion_text=completion_text))
-            self._json(200, payload)
+            if dialect == "anthropic":
+                self._json(200, openai_to_anthropic_message(payload, model))
+            elif dialect == "responses":
+                self._json(200, openai_to_responses_object(payload, model))
+            else:
+                self._json(200, payload)
             return
 
         # Streaming: forward SSE lines as-is. Three gotchas that break strict
@@ -875,45 +942,80 @@ class Handler(BaseHTTPRequestHandler):
         # what a user feels. Stays 0 when no chunk ever arrived - 0 means "not
         # measured", which is the truth for a call that produced nothing.
         ttft_ms = 0
+        renderer = renderer_for(dialect, model)
+
+        def write(text: str):
+            self.wfile.write(text.encode("utf-8"))
+
+        def open_headers():
+            # First real line from upstream: from here on the response is a stream
+            # and can no longer become a JSON error.
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "close")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+
         lines = r.iter_lines(decode_unicode=True)
         try:
             for raw in lines:
                 if not raw:
                     continue
                 if not headers_sent:
-                    # First real line from upstream: from here on the response is
-                    # a stream and can no longer become a JSON error.
                     ttft_ms = int((time.time() - call_start) * 1000)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                    self.send_header("Cache-Control", "no-cache")
-                    self.send_header("Connection", "close")
-                    self.send_header("Access-Control-Allow-Origin", "*")
-                    self.end_headers()
+                    open_headers()
                     headers_sent = True
-                self.wfile.write((raw + "\n\n").encode("utf-8"))
-                self.wfile.flush()
-                if raw.strip() == "data: [DONE]":
-                    saw_done = True
-                    break
-                # Cheap inline usage scan — only attempt JSON parse on
-                # `data: {...}` lines, never on comments or `data: ` empty.
+                    if renderer is not None:
+                        for frame in renderer.start():
+                            write(frame)
+                        self.wfile.flush()
+                # Cheap inline scan — only attempt JSON parse on `data: {...}`
+                # lines, never on comments or `data: ` empty.
+                chunk = None
                 if raw.lstrip().startswith("data:") and "{" in raw:
                     m = SSE_DATA_RE.match(raw.strip())
                     if m:
                         try:
                             chunk = json.loads(m.group(1))
-                            u = extract_usage_block(chunk)
-                            if u is not None:
-                                last_usage = u
-                            try:
-                                fr = (chunk.get("choices") or [{}])[0].get("finish_reason")
-                                if fr:
-                                    last_finish_reason = fr
-                            except Exception:
-                                pass
                         except Exception:
-                            pass  # not every data: line is JSON; ignore
+                            chunk = None  # not every data: line is JSON; ignore
+                if renderer is None:
+                    # Pass-through dialect: the upstream's own line is the answer,
+                    # so it goes out verbatim - including `data: [DONE]`, which is
+                    # the client's only end-of-stream marker.
+                    write(raw + "\n\n")
+                    self.wfile.flush()
+                    if raw.strip() == "data: [DONE]":
+                        saw_done = True
+                        break
+                    if chunk is not None:
+                        u = extract_usage_block(chunk)
+                        if u is not None:
+                            last_usage = u
+                        try:
+                            fr = (chunk.get("choices") or [{}])[0].get("finish_reason")
+                            if fr:
+                                last_finish_reason = fr
+                        except Exception:
+                            pass
+                    continue
+                # Translating formats: the client must never see the upstream's own
+                # dialect, so only IR-rendered frames go out. `[DONE]` is upstream
+                # syntax; the renderer's finish() emits the client's own terminal
+                # event instead.
+                if raw.strip() == "data: [DONE]":
+                    saw_done = True
+                    break
+                if chunk is not None:
+                    for ev in openai_chunk_to_events(chunk):
+                        if ev["kind"] == "usage":
+                            last_usage = ev["usage"]
+                        elif ev["kind"] == "finish":
+                            last_finish_reason = ev["reason"]
+                        for frame in renderer.feed(ev):
+                            write(frame)
+                    self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             client_gone = True  # the caller hung up; nobody is left to tell
         except requests.exceptions.RequestException as e:
@@ -937,41 +1039,47 @@ class Handler(BaseHTTPRequestHandler):
                     upstream_usage=None, error=reason))
                 if not client_gone:
                     try:
-                        self._error(502, "Upstream stream failed before the first chunk",
-                                    reason)
+                        self._dialect_error(
+                            dialect, 502,
+                            "Upstream stream failed before the first chunk", reason)
                     except (BrokenPipeError, ConnectionResetError, OSError):
                         pass
                 return
-            if not saw_done and last_finish_reason and not cut_reason and not client_gone:
-                # The upstream sent the terminal chunk but never [DONE] (some
-                # gateways do this on purpose, others drop the connection right
-                # after the last chunk). The answer itself is complete, so close
-                # the stream politely instead of calling it an interruption.
-                try:
-                    self.wfile.write(b"data: [DONE]\n\n")
-                    self.wfile.flush()
-                except (BrokenPipeError, ConnectionResetError, OSError):
-                    client_gone = True
-            elif not saw_done and not client_gone:
-                # Mid-stream cut. Report it as an error event; do NOT emit a
-                # finish_reason, because that is what makes a truncated reply look
-                # complete to the client.
-                proxy._record_error("chat", 0, cut_reason or "stream-interrupted")
-                try:
-                    self.wfile.write(("data: " + json.dumps({
-                        "error": {
-                            "message": "Upstream stream was interrupted before it finished",
-                            "type": "upstream_stream_interrupted",
-                            "detail": cut_reason or "no [DONE] from upstream",
-                            "partial": True,
-                            "finish_reason_seen": last_finish_reason,
-                        },
-                    }, ensure_ascii=False) + "\n\n").encode("utf-8"))
-                    self.wfile.write(b"data: [DONE]\n\n")
-                    self.wfile.flush()
-                except (BrokenPipeError, ConnectionResetError, OSError):
-                    client_gone = True
             complete = saw_done or (bool(last_finish_reason) and not cut_reason)
+            if not client_gone:
+                try:
+                    if renderer is not None:
+                        for frame in renderer.finish(
+                                complete=complete, error=cut_reason or "no [DONE] from upstream"):
+                            write(frame)
+                        self.wfile.flush()
+                    elif not saw_done and last_finish_reason and not cut_reason:
+                        # The upstream sent the terminal chunk but never [DONE]
+                        # (some gateways do this on purpose, others drop the
+                        # connection right after the last chunk). The answer
+                        # itself is complete, so close the stream politely
+                        # instead of calling it an interruption.
+                        write("data: [DONE]\n\n")
+                        self.wfile.flush()
+                    elif not saw_done:
+                        # Mid-stream cut. Report it as an error event; do NOT
+                        # emit a finish_reason, because that is what makes a
+                        # truncated reply look complete to the client.
+                        write("data: " + json.dumps({
+                            "error": {
+                                "message": "Upstream stream was interrupted before it finished",
+                                "type": "upstream_stream_interrupted",
+                                "detail": cut_reason or "no [DONE] from upstream",
+                                "partial": True,
+                                "finish_reason_seen": last_finish_reason,
+                            },
+                        }, ensure_ascii=False) + "\n\n")
+                        write("data: [DONE]\n\n")
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    client_gone = True
+            if not complete and not client_gone:
+                proxy._record_error("chat", 0, cut_reason or "stream-interrupted")
             if client_gone:
                 error_note = "client-disconnected"
             elif complete:
@@ -1166,6 +1274,8 @@ def main():
     print("  OpenAI-compatible endpoints:")
     print("    GET  /v1/models")
     print("    POST /v1/chat/completions   (stream=true supported)")
+    print("    POST /v1/messages           (Anthropic, stream=true supported)")
+    print("    POST /v1/responses          (Responses, stream=true supported)")
     print("    GET  /v1/status   |  GET /v1/stats   (observability)")
     print("    GET  /v1/usage?range=today|month|cumulative|recent")
     print("    GET  /dashboard   (usage UI in your browser)")

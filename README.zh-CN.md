@@ -45,6 +45,11 @@ DeepSeek Harness（或任何 OpenAI 兼容客户端）
 - 🔌 插件设置行：`chat2apiDir`、`baseUrl`、`host`、`port`、`autoStart` 都能在
   DSH 的 设置 > 插件 表单里改；在那里设了值的字段优先于面板，面板会把它锁住
   并显示来源，而不是让保存看起来生效
+- 🔁 三个入口，一套规则：除了 `/v1/chat/completions`，代理也会说 `/v1/messages`
+  （Anthropic）和 `/v1/responses`（OpenAI Responses）——它们经同一个中间表示翻译，
+  所以诚实行为是共享的而不是复制三份：被截断的流在每种客户端自己的语汇里仍然是
+  错误（`error` 事件 / `response.failed`，绝不伪造一个正常结束），首字节之前的失败
+  仍然是那个客户端信封里的真实 JSON 错误，客户端也永远看不到上游的方言
 - 🪟 一套引擎，装在哪就挂在哪：DSH Desktop 里控制台是右侧栏的停靠标签页，
   停在会话旁边；web 界面是右上角的悬浮 **OWUI** 圆标（桌面壳特意不挂 pill，
   免得挡住聊天）
@@ -176,6 +181,22 @@ chromium）。这一步**不用开终端**，面板会做：
 2. 打开面板，把 **Open WebUI 地址**改成你自己的（默认是占位符）。
 3. 点 **Start**。第一次运行会弹出浏览器窗口，登录一次你的 Open WebUI，
    之后自动复用。
+
+## 接口 🔁
+
+代理监听 `http://127.0.0.1:8000`（主机与端口可在面板改），会说三种方言，
+都支持 `stream: true` 并返回 SSE。
+
+| 接口 | 方言 | 兼容 `GET /v1/models` |
+| --- | --- | --- |
+| `POST /v1/chat/completions` | OpenAI Chat Completions | 是 |
+| `POST /v1/messages` | Anthropic Messages | 是（另有 `/api/messages` 别名） |
+| `POST /v1/responses` | OpenAI Responses | 是（另有 `/api/responses` 别名） |
+
+把客户端指过来，模型名用选择器里的那个，请求头带
+`Authorization: Bearer chat2api-local`（这个值不会被校验——代理自己去和 Open
+WebUI 认证）。Anthropic 那条路和真实 API 一样要求 `max_tokens`：缺了会被 400
+拒绝，而且用的是 Anthropic 自己的错误信封，而不是让上游悄悄替你选一个默认值。
 
 ## 常见问题 🔧
 

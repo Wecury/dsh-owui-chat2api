@@ -242,7 +242,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     range 原样转发、未知 range 不被默认成 today、`range=recent` 的 `limit` 真的转发
     而聚合 range 不转发、每行成本按价格表算出且未定价模型列进 `unpriced`、跨站 403、
     上游不可达时是 `ok:false` + 原因而不是一份零填充的汇总。
-- `python -m unittest discover -s test/python -t .` —— 23 个用例，跑在真实 socket
+- `python -m unittest discover -s test/python -t .` —— 42 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`
   次）且重试耗尽才报错、上游只缺 `[DONE]` 时礼貌收尾、非法 JSON 400、
@@ -255,6 +255,17 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     一行，再导入模块，断言 `ttft_ms`/`reasoning_tokens`/`reasoning_reported` 三列被
     补上、老行读出来是"未计时"（0）而不是"计时为 0"、聚合里 `ttft_calls` 只数真正
     计时的样本（老行的 0 不参与平均）、重复导入幂等。
+  - `test/python/test_protocols.py`：`/v1/messages` 与 `/v1/responses` 两个入口——
+    **同一套诚实规则换一种方言也必须成立**：完整回答在 Anthropic 侧只开一个 text
+    block 并关一次、最后是 `message_stop`；断流是 `error` 事件且**没有**
+    `message_stop`/`message_delta`（否则截断会被 SDK 当成完成）；`/v1/responses`
+    侧断流是 `response.failed` 而不是 `response.completed`；首字节前的失败仍是 502
+    JSON，且信封是**客户端方言的信封**（给 Anthropic 客户端发 OpenAI 信封会让 SDK
+    报解析错误而不是真正原因）；客户端**永远看不到上游方言**（断言回答里没有
+    `data: [DONE]`、没有 `"object": "chat.completion.chunk"`）；缺 `max_tokens` /
+    缺 `input` 在翻译阶段就被 400 拒绝且**没打到上游**；图片内容被拒而不是被静默
+    改写成文本；tool_result 变成独立的 `role:"tool"` 消息且顺序正确。另有一条钉住
+    重构没有改变原端点的字节（`/v1/chat/completions` 仍是原样透传）。
 - `python test/python/e2e_smoke.py` —— 不是单测：用你的 token 在本机另起一个端口
   的代理，真打一次 Open WebUI 流式请求，确认线上行为与单测一致（不碰控制文件、
   用临时 usage DB）。

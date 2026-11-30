@@ -51,6 +51,13 @@ DeepSeek Harness (or any OpenAI-compatible client)
 - 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port` and
   `autoStart` are editable from DSH's Settings > Plugins form; a field set there
   wins over the panel, which shows it locked instead of silently discarding edits
+- 🔁 Three entry points, one set of rules: besides `/v1/chat/completions` the proxy
+  also speaks `/v1/messages` (Anthropic) and `/v1/responses` (OpenAI Responses),
+  translated through one intermediate representation so the honest behaviour is
+  shared rather than copied — a cut stream is still an error in each client's own
+  vocabulary (`error` event / `response.failed`, never a fake finish), a failure
+  before the first chunk is still a real JSON error in that client's envelope, and
+  the client never sees the upstream's dialect
 - 🪟 One engine, mounted where it belongs: in DSH Desktop the console is a
   right-sidebar dock tab beside your conversation; the web UI gets the floating
   **OWUI** pill (the desktop shell deliberately skips the pill so it never covers
@@ -196,6 +203,23 @@ panel cannot install an interpreter for you.
 2. Open the panel and set your Open WebUI URL (the default is a placeholder).
 3. Click **Start**. The first run opens a browser window for a one-time
    sign-in; the session is reused afterwards.
+
+## Endpoints 🔁
+
+The proxy listens on `http://127.0.0.1:8000` (change host/port in the panel) and
+speaks three dialects. All three accept `stream: true` and return SSE.
+
+| Endpoint | Dialect | `GET /v1/models` compatible |
+| --- | --- | --- |
+| `POST /v1/chat/completions` | OpenAI Chat Completions | yes |
+| `POST /v1/messages` | Anthropic Messages | yes (`/api/messages` alias too) |
+| `POST /v1/responses` | OpenAI Responses | yes (`/api/responses` alias too) |
+
+Point any client at it with the model name from the picker and the header
+`Authorization: Bearer chat2api-local` (the value is not checked; the proxy
+authenticates to Open WebUI itself). The Anthropic path requires `max_tokens`,
+exactly as the real API does — a missing one is refused with a 400 in Anthropic's
+own error envelope rather than silently letting the upstream pick a default.
 
 ## Troubleshooting 🔧
 
