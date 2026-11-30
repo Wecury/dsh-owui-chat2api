@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Open WebUI chat2api",
+    "description": "Runs the bundled Open WebUI chat2api reverse proxy, keeps its login token fresh, and shows the proxy's status, request usage and per-model cost inside DSH."
+  }
+}

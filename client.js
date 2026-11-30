@@ -65,9 +65,15 @@ function createPanelInstance(opts) {
       dirHint: "Leave empty to run the copy bundled with this plugin (recommended). Only set it to point at a separate checkout.",
       dirEffective: "Running from:",
       dirSourceBundled: "bundled with the plugin",
-      dirSourceCustom: "your own copy",
+      dirSourceCustom: "your own copy (confirmed)",
       dirSourceStale: "a stale install copy was ignored",
       dirSourceMissing: "no chat2api.py there, using the bundled copy",
+      dirSourceUnconfirmed: "not confirmed yet - press Confirm directory, until then the bundled copy runs",
+      dirSourceChanged: "chat2api.py changed since it was confirmed - press Confirm directory to accept it",
+      dirSourceInvalid: "not an absolute path - using the bundled copy",
+      dirConfirm: "Confirm directory",
+      dirConfirmHint: "Records a fingerprint of chat2api.py so a swapped script cannot be started later.",
+      dirConfirmed: "Directory confirmed - the custom copy will now run.",
       baseUrl: "Open WebUI URL",
       host: "Host",
       port: "Port",
@@ -177,9 +183,15 @@ function createPanelInstance(opts) {
       dirHint: "留空 = 用插件自带的那份(推荐)。只有要指向另一份 checkout 时才填。",
       dirEffective: "实际使用:",
       dirSourceBundled: "插件自带",
-      dirSourceCustom: "你指定的副本",
+      dirSourceCustom: "你指定的副本(已确认)",
       dirSourceStale: "已忽略旧的安装副本",
       dirSourceMissing: "该目录下没有 chat2api.py,已改用插件自带",
+      dirSourceUnconfirmed: '尚未确认 - 点"确认目录",在此之前使用插件自带的那份',
+      dirSourceChanged: 'chat2api.py 在确认后被改动 - 点"确认目录"接受新内容',
+      dirSourceInvalid: "不是绝对路径 - 已改用插件自带",
+      dirConfirm: "确认目录",
+      dirConfirmHint: "记录 chat2api.py 的指纹,之后被替换的脚本无法启动。",
+      dirConfirmed: "目录已确认 - 现在会使用你指定的那份。",
       baseUrl: "Open WebUI 地址",
       host: "主机",
       port: "端口",
@@ -498,7 +510,9 @@ function createPanelInstance(opts) {
     return "ok";
   }
   function api(p, opts2) {
-    return fetch(ROUTE2 + "/api/" + p, opts2).then(function(r) {
+    var o = Object.assign({}, opts2 || {});
+    o.headers = Object.assign({ "X-Requested-With": "dsh-owui" }, o.headers || {});
+    return fetch(ROUTE2 + "/api/" + p, o).then(function(r) {
       return r.text().then(function(txt) {
         if (!txt) return { ok: false, message: "API " + p + " answered HTTP " + r.status + " with an empty body" };
         try {
@@ -649,6 +663,20 @@ function createPanelInstance(opts) {
       }
       setBanner(bad ? r.startResult.message || t("save") : t("saved"), bad ? "err" : "ok");
       if (!bad) loadUsage();
+    }).catch(function(e) {
+      setBanner(String(e && e.message || e), "err");
+    }));
+  }
+  function doConfirmDir() {
+    withBusy(api("confirm-dir", { method: "POST" }).then(function(r) {
+      if (!r || !r.ok) {
+        setBanner(trMsg(r && r.message) || t("dirConfirm"), "err");
+        return;
+      }
+      snap = Object.assign({}, snap || {}, { config: r.config, chat2apiDirInfo: r.chat2apiDirInfo });
+      if (r.config) form = Object.assign({}, r.config);
+      renderConfigRegion();
+      setBanner(t("dirConfirmed"), "ok");
     }).catch(function(e) {
       setBanner(String(e && e.message || e), "err");
     }));
@@ -809,9 +837,11 @@ function createPanelInstance(opts) {
   function renderConfigRegion() {
     var di = snap && snap.chat2apiDirInfo || null;
     var effDir = di && di.dir || snap && snap.bundledChat2apiDir || "";
-    var srcKey = !di ? "dirSourceBundled" : di.source === "custom" ? "dirSourceCustom" : di.source === "bundled-stale" ? "dirSourceStale" : di.source === "bundled-missing" ? "dirSourceMissing" : "dirSourceBundled";
+    var srcKey = !di ? "dirSourceBundled" : di.source === "custom" ? "dirSourceCustom" : di.source === "custom-unconfirmed" ? "dirSourceUnconfirmed" : di.source === "custom-changed" ? "dirSourceChanged" : di.source === "custom-invalid" ? "dirSourceInvalid" : di.source === "bundled-stale" ? "dirSourceStale" : di.source === "bundled-missing" ? "dirSourceMissing" : "dirSourceBundled";
     var dirHint = esc(t("dirHint")) + (effDir ? "<br>" + esc(t("dirEffective")) + " " + esc(effDir) + " (" + esc(t(srcKey)) + ")" : "");
-    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir) + fieldHtml("baseUrl", t("baseUrl"), "") + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1") + fieldHtml("port", t("port"), "", "8000") + '</div><label class="ow-switch-row ow-flex ow-gap"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + '</span></label><div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
+    var needsConfirm = !!(di && (di.source === "custom-unconfirmed" || di.source === "custom-changed"));
+    var confirmBtn = needsConfirm ? '<button class="ow-btn ow-btn-ghost" data-confirm-dir="1" type="button" title="' + esc(t("dirConfirmHint")) + '">' + ic("shield-check") + esc(t("dirConfirm")) + "</button>" : "";
+    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "") + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1") + fieldHtml("port", t("port"), "", "8000") + '</div><label class="ow-switch-row ow-flex ow-gap"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + '</span></label><div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
     secConfig.innerHTML = html;
     secConfig.querySelectorAll("input[type=text]").forEach(function(el) {
       el.addEventListener("input", function() {
@@ -825,6 +855,8 @@ function createPanelInstance(opts) {
     });
     var sv = secConfig.querySelector('[data-save="1"]');
     if (sv) sv.addEventListener("click", doSave);
+    var cd = secConfig.querySelector('[data-confirm-dir="1"]');
+    if (cd) cd.addEventListener("click", doConfirmDir);
     var es = secConfig.querySelector('[data-effort-scan="1"]');
     if (es) es.addEventListener("click", function() {
       doEffortScan(false);
@@ -1087,7 +1119,8 @@ function createPanelInstance(opts) {
     "player-play": '<path d="M7 4v16l13 -8l-13 -8" />',
     "player-stop": '<path d="M5 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -10" />',
     "refresh": '<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />',
-    "settings": '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />'
+    "settings": '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />',
+    "shield-check": '<path d="M11.46 20.846a12 12 0 0 1 -7.96 -14.846a12 12 0 0 0 8.5 -3a12 12 0 0 0 8.5 3a12 12 0 0 1 -.09 7" /><path d="M15 19l2 2l4 -4" />'
   };
   function ic(name, cls) {
     var body = ICONS[name];
@@ -1242,6 +1275,15 @@ var ROUTE = "/dsh-owui-chat2api";
 var OWUI_TYPE_ID = "dsh-owui-chat2api";
 var OWUI_KIND = "owui-console";
 var OWUI_GUIDE_ID = "console";
+var CABLE_PATHS = [
+  "M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z",
+  "M17 21v-2",
+  "M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10",
+  "M21 21v-2",
+  "M3 5V3",
+  "M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z",
+  "M7 5V3"
+];
 function OwuiGlyph(props) {
   var size = props && props.size || 18;
   return React.createElement("svg", {
@@ -1255,7 +1297,9 @@ function OwuiGlyph(props) {
     strokeLinejoin: "round",
     "aria-hidden": true,
     style: { display: "block", flex: "0 0 auto" }
-  }, React.createElement("path", { d: "M3 12h4l3 8l4 -16l3 8h4" }));
+  }, CABLE_PATHS.map(function(d, i) {
+    return React.createElement("path", { key: "p" + i, d });
+  }));
 }
 function owuiLang() {
   try {

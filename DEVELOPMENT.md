@@ -211,6 +211,14 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     面板轮询与保存照常 200、非浏览器调用放行、方法错误仍是 405。
   - `test/config-dir.test.js`：`chat2apiDir` 闸门——未确认不跑、确认后记录
     SHA-256、脚本被换回退自带副本、改路径清空指纹、相对/UNC 路径拒绝。
+  - `test/row-config.test.js`：插件设置行（`Config`）与面板共用一份存储时的优先级
+    ——行里留在默认值 = 没在这一层设置（面板说了算）、行里改成别的值 = 显式覆盖
+    （行优先，面板拒绝保存并报出键名）、被拒的值连磁盘都不写；另用**真实 schema**
+    校验 `lib/index.js` 的 `Config` 默认值与 `lib/config.js` 的 `ROW_DEFAULTS` 一致、
+    字段确实是 `.volatile()`（`{ get() }`），漂移会当场失败。
+  - `test/row-routes.test.js`：同一条规则走完整链路——`Config` 校验 → `apply(ctx,row)`
+    → `/api/status` 报出 `rowOverrides` → `/api/config` 拒绝并列出 `refused`，且被拒
+    的值不落盘。
 - `python -m unittest discover -s test/python -t .` —— 13 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`

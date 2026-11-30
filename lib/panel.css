@@ -350,6 +350,21 @@
 .ow-panel .ow-confirm-row { margin: 0 0 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ow-panel .ow-confirm-row .ow-hint { margin: 0; flex: 1 1 200px; }
 
+/* A field the plugin settings row owns: visibly not editable here, with the reason
+   in a tag beside the label, so the panel never accepts an edit it cannot keep. */
+.ow-panel .ow-field-locked input,
+.ow-panel .ow-field-locked.ow-switch-row { opacity: .62; cursor: not-allowed; }
+.ow-panel .ow-field-locked input { cursor: not-allowed; }
+.ow-panel .ow-locked-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 6px;
+  border-radius: 999px; font-size: 10px; font-weight: 500;
+  letter-spacing: .01em; white-space: nowrap;
+  color: var(--dsw-alias-text-2, #9aa0a6);
+  background: color-mix(in srgb, var(--dsw-alias-text-2, #9aa0a6) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-text-2, #9aa0a6) 26%, transparent);
+  vertical-align: 1px;
+}
+
 /* ---- segmented range tabs ---- */
 .ow-panel .ow-tabs {
   display: inline-flex; gap: 2px; padding: 3px;

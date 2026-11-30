@@ -7,7 +7,9 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./client.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
@@ -16,6 +18,8 @@
   },
   "files": [
     "lib",
+    "locale/*.json",
+    "icon.svg",
     "client.js",
     "chat2api",
     "!chat2api/token.json",
@@ -45,7 +49,16 @@
     }
   },
   "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@deepseek-ai/schemastery": "^3.18.1",
     "esbuild": "^0.28.2"
   }
 }

@@ -30,6 +30,7 @@ const EXPECTED = [
   'chat2api/requirements.txt',
   'client.js',
   'cordis.patch.yml',
+  'icon.svg',
   'lib/client-entry.cjs',
   'lib/config.js',
   'lib/deps-install.js',
@@ -44,6 +45,8 @@ const EXPECTED = [
   'lib/process-kill.js',
   'lib/proxy-process.js',
   'lib/settings-patch.js',
+  'locale/en.json',
+  'locale/zh.json',
   'package.json'
 ].sort()
 

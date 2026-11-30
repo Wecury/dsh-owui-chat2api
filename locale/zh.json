@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Open WebUI chat2api",
+    "description": "运行内置的 Open WebUI chat2api 反向代理，保持登录 token 有效，并在 DSH 里显示代理状态、请求用量与按模型的费用。"
+  }
+}
