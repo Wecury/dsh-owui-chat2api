@@ -35,6 +35,12 @@ DeepSeek Harness (or any OpenAI-compatible client)
 - ⚡ Honest cache tracking: a cache-hit-rate card when the backend reports
   cached tokens, a clear note when it doesn't; estimated and failed calls are
   surfaced too
+- 🎯 Honest numbers: a failed usage read says *unknown* instead of showing
+  0 calls, a stale read keeps its numbers but is labelled with how old they are
+  and why the refresh failed, and a disabled button always says why it is disabled
+- 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port` and
+  `autoStart` are editable from DSH's Settings > Plugins form; a field set there
+  wins over the panel, which shows it locked instead of silently discarding edits
 - 🪟 One engine, mounted where it belongs: in DSH Desktop the console is a
   right-sidebar dock tab beside your conversation; the web UI gets the floating
   **OWUI** pill (the desktop shell deliberately skips the pill so it never covers

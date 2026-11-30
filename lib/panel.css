@@ -191,6 +191,13 @@
 .ow-panel .ow-state-lbl.err { color: var(--dsw-alias-state-error-primary, #f87171); }
 .ow-panel .ow-state-lbl.dim { color: var(--dsw-alias-label-secondary, #9ca3af); }
 .ow-panel .ow-status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+/* Why a control is unavailable, printed next to it. A greyed button with no
+ * explanation is a dead end: the reason has to be readable without hovering. */
+.ow-panel .ow-block-reason {
+  flex: 1 1 100%; font-size: 11px; line-height: 1.5; margin-top: 2px;
+  color: var(--dsw-alias-state-warn-primary, #f59e0b);
+}
+.ow-panel .ow-diag-install .ow-block-reason { margin-top: 6px; }
 .ow-panel .ow-meta {
   display: flex; flex-wrap: wrap; gap: 4px 10px;
   font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary, #9ca3af);
@@ -387,6 +394,11 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent), var(--ow-shadow-sm);
 }
 .ow-panel .ow-tab:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-acc) 55%, transparent); outline-offset: 1px; }
+
+/* The two honesty notes (unknown / stale) sit above the stats they qualify, so
+ * they read as a caption on the numbers rather than a separate alert box. */
+.ow-panel .ow-usage .ow-note { margin: 0 0 12px; }
+.ow-panel .ow-usage .ow-note:last-child { margin-bottom: 0; }
 
 /* ---- metric cards ----
  * auto-fit keeps any card count (3-7) looking like a clean grid in 468px. */

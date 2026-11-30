@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>panel render harness</title>
+<link rel="stylesheet" href="/lib/panel.css">
+<style>body{background:#111;color:#eee;font:14px system-ui;margin:0;padding:16px}</style>
+</head>
+<body>
+<div id="mount" style="width:468px"></div>
+<script type="module">
+// A render harness for lib/panel.js: it stubs the host routes with whatever payload
+// the test asks for, mounts a real panel instance, and lets a caller read back the
+// text it produced. This is how the honesty wording is checked without a live proxy -
+// the unit tests pin the decisions, this pins what a user actually sees.
+const state = {
+  usage: null,
+  config: { baseUrl: 'https://chat.example.com', host: '127.0.0.1', port: 8000, autoStart: true, chat2apiDir: '' },
+  runtimeStatus: { state: 'running' },
+  diagnostics: { python: 'ok', deps: 'ok' },
+  depsInstall: null,
+  rowOverrides: {},
+}
+window.__set = (patch) => { Object.assign(state, patch) }
+window.__calls = []
+
+// Preset via the URL so a state can exist BEFORE the first poll (the config form is
+// built once, from the first status payload, and never rebuilt by polling).
+try {
+  const q = new URLSearchParams(location.search)
+  if (q.get('rowOverrides')) state.rowOverrides = JSON.parse(q.get('rowOverrides'))
+  if (q.get('usage')) state.usage = JSON.parse(q.get('usage'))
+} catch (e) { /* ignore a malformed preset */ }
+
+const realFetch = window.fetch
+window.fetch = async (url, opts) => {
+  const u = String(url)
+  window.__calls.push(u)
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } })
+  if (u.includes('/api/status')) return json({ ok: true, config: state.config, runtimeStatus: state.runtimeStatus, diagnostics: state.diagnostics, depsInstall: state.depsInstall, chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides })
+  if (u.includes('/api/usage')) return json(state.usage)
+  if (u.includes('/api/prices')) return json({ prices: {}, currency: '¥' })
+  if (u.includes('/api/config')) {
+    // Mimic the host: keys the settings row owns are refused and named back.
+    const refused = Object.keys(state.rowOverrides)
+    return json({ ok: true, config: state.config, chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides, refused })
+  }
+  return json({ ok: true })
+}
+
+const { createPanelInstance } = await import('/lib/panel.js')
+window.__inst = createPanelInstance({ mode: 'embedded', mount: document.getElementById('mount') })
+window.__wait = (ms) => new Promise((r) => setTimeout(r, ms))
+window.__text = (sel) => { const el = document.querySelector('#mount ' + sel); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null }
+window.__ready = true
+</script>
+</body>
+</html>

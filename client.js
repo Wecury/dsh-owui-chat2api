@@ -28,7 +28,9 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // lib/panel.js
 var panel_exports = {};
 __export(panel_exports, {
-  createPanelInstance: () => createPanelInstance
+  createPanelInstance: () => createPanelInstance,
+  usageView: () => usageView,
+  whyAction: () => whyAction
 });
 function createPanelInstance(opts) {
   var mode = opts && opts.mode === "embedded" ? "embedded" : "overlay";
@@ -74,6 +76,9 @@ function createPanelInstance(opts) {
       dirConfirm: "Confirm directory",
       dirConfirmHint: "Records a fingerprint of chat2api.py so a swapped script cannot be started later.",
       dirConfirmed: "Directory confirmed - the custom copy will now run.",
+      lockedByRow: "set in Settings > Plugins",
+      lockedByRowHint: "This field is set in the plugin settings row, which wins over the panel. Change it there; the panel cannot override it.",
+      refusedByRow: "Kept the value from Settings > Plugins: {fields}",
       baseUrl: "Open WebUI URL",
       host: "Host",
       port: "Port",
@@ -128,8 +133,14 @@ function createPanelInstance(opts) {
       copyLog: "Copy",
       copied: "Copied",
       followLog: "Follow",
-      unreachable: "Usage endpoint unreachable at {url}",
       saveFirst: "Set the Open WebUI URL and save to enable the dashboard.",
+      usageUnknown: "Usage is unknown for this range - the read failed ({reason}). This is not the same as zero calls.",
+      usageStale: "Showing the last successful read from {ago} ago - the newest read failed ({reason}).",
+      usageNoSummary: "The proxy answered but returned no summary - this range is unknown, not empty.",
+      whyBusy: "A previous action is still finishing.",
+      whyRunning: "The proxy is already running.",
+      whyNotRunning: "The proxy is not running.",
+      whyNoPython: "Python was not found, so there is nothing to install into.",
       start: "Start",
       stop: "Stop",
       login: "Login",
@@ -192,6 +203,9 @@ function createPanelInstance(opts) {
       dirConfirm: "确认目录",
       dirConfirmHint: "记录 chat2api.py 的指纹,之后被替换的脚本无法启动。",
       dirConfirmed: "目录已确认 - 现在会使用你指定的那份。",
+      lockedByRow: "由 设置 > 插件 指定",
+      lockedByRowHint: "该字段在插件设置行里设了值,优先级高于面板。请到那里修改,面板无法覆盖。",
+      refusedByRow: "已保留 设置 > 插件 里的值: {fields}",
       baseUrl: "Open WebUI 地址",
       host: "主机",
       port: "端口",
@@ -246,8 +260,14 @@ function createPanelInstance(opts) {
       copyLog: "复制",
       copied: "已复制",
       followLog: "跟随",
-      unreachable: "用量地址无法访问:{url}",
       saveFirst: "先填 Open WebUI 地址并保存,即可查看用量。",
+      usageUnknown: "该时间段用量未知 - 读取失败({reason})。这不等于零调用。",
+      usageStale: "显示的是 {ago} 前最后一次成功读取的数据 - 最新一次读取失败({reason})。",
+      usageNoSummary: "代理有响应,但没有返回汇总 - 该时间段是未知,不是空的。",
+      whyBusy: "上一个操作还没结束。",
+      whyRunning: "代理已在运行。",
+      whyNotRunning: "代理未在运行。",
+      whyNoPython: "没找到 Python,没有可以安装依赖的解释器。",
       start: "启动",
       stop: "停止",
       login: "登录",
@@ -485,7 +505,8 @@ function createPanelInstance(opts) {
   })();
   var range = "today";
   var usage = null;
-  var usageOffline = false;
+  var usageAt = 0;
+  var usageErr = "";
   var loadSeq = 0;
   var seenLoginAt = 0;
   var seenScanAt = 0;
@@ -574,17 +595,18 @@ function createPanelInstance(opts) {
     api("usage?range=" + encodeURIComponent(range)).then(function(r) {
       if (my !== loadSeq) return;
       if (!r || r.ok === false) {
-        usageOffline = true;
+        usageErr = r && r.message || "usage endpoint unreachable";
         refreshUsage();
         return;
       }
       usage = r;
-      usageOffline = false;
+      usageErr = "";
+      usageAt = Date.now();
       if (!prices) loadPricesData();
       refreshUsage();
-    }).catch(function() {
+    }).catch(function(e) {
       if (my !== loadSeq) return;
-      usageOffline = true;
+      usageErr = String(e && e.message || e || "usage endpoint unreachable");
       refreshUsage();
     });
   }
@@ -660,6 +682,11 @@ function createPanelInstance(opts) {
       if (r && r.config) {
         form = Object.assign({}, r.config);
         renderConfigRegion();
+      }
+      var refused = r && Array.isArray(r.refused) ? r.refused : [];
+      if (refused.length) {
+        setBanner(t("refusedByRow").replace("{fields}", refused.join(", ")), "err");
+        return;
       }
       setBanner(bad ? r.startResult.message || t("save") : t("saved"), bad ? "err" : "ok");
       if (!bad) loadUsage();
@@ -792,6 +819,12 @@ function createPanelInstance(opts) {
     panel.querySelector(".ow-lang").textContent = lang === "zh" ? "EN" : "中文";
     if (btn) btn.title = t("open");
   }
+  function whyAttr(reason) {
+    return reason ? ' disabled title="' + esc(reason) + '"' : "";
+  }
+  function whyLine(reason) {
+    return reason ? '<div class="ow-block-reason">' + esc(reason) + "</div>" : "";
+  }
   function renderStatusRegion() {
     var st = snap && snap.runtimeStatus || null;
     var m = stateMeta();
@@ -801,7 +834,15 @@ function createPanelInstance(opts) {
     if (st && (st.exitCode !== null || st.signal !== null)) meta.push(t("exitInfo").replace("{0}", String(st.exitCode)).replace("{1}", String(st.signal)));
     if (st && st.message) meta.push(esc(trMsg(st.message)));
     var isRunning = !!(st && (st.state === "running" || st.state === "orphaned"));
-    var html = secHead("status", t("status")) + '<div class="ow-card ow-status"><div class="ow-flex ow-gap ow-wrap"><div class="ow-state" style="--ow-state:' + m.color + '"><span class="ow-state-dot"></span><span class="ow-state-lbl ' + m.cls + '">' + esc(t(m.key)) + '</span></div><div class="ow-status-actions"><button class="ow-btn ghost" data-a="login"' + (busy ? " disabled" : "") + ">" + ic("key") + esc(t("login")) + '</button><button class="ow-btn" data-a="start"' + (busy || isRunning ? " disabled" : "") + ">" + ic("player-play") + esc(t("start")) + '</button><button class="ow-btn danger" data-a="stop"' + (busy || !isRunning ? " disabled" : "") + ">" + ic("player-stop") + esc(t("stop")) + "</button></div></div>" + (meta.length ? '<div class="ow-meta">' + meta.map(esc).join(" · ") + "</div>" : "") + "</div>";
+    var facts = { busy, running: isRunning };
+    var loginWhy = whyAction("login", facts, t);
+    var startWhy = whyAction("start", facts, t);
+    var stopWhy = whyAction("stop", facts, t);
+    var html = secHead("status", t("status")) + '<div class="ow-card ow-status"><div class="ow-flex ow-gap ow-wrap"><div class="ow-state" style="--ow-state:' + m.color + '"><span class="ow-state-dot"></span><span class="ow-state-lbl ' + m.cls + '">' + esc(t(m.key)) + '</span></div><div class="ow-status-actions"><button class="ow-btn ghost" data-a="login"' + whyAttr(loginWhy) + ">" + ic("key") + esc(t("login")) + '</button><button class="ow-btn" data-a="start"' + whyAttr(startWhy) + ">" + ic("player-play") + esc(t("start")) + '</button><button class="ow-btn danger" data-a="stop"' + whyAttr(stopWhy) + ">" + ic("player-stop") + esc(t("stop")) + "</button></div></div>" + (meta.length ? '<div class="ow-meta">' + meta.map(esc).join(" · ") + "</div>" : "") + // A visible line only when the whole row is blocked (busy). When just one
+    // action is unavailable its reason is in the tooltip, because the state
+    // label right above already says the same thing in plainer words
+    // ("Running" explains why Start is greyed, "Stopped" explains Stop).
+    whyLine(busy ? t("whyBusy") : "") + "</div>";
     secStatus.innerHTML = html;
     secStatus.querySelectorAll("button[data-a]").forEach(function(b) {
       b.addEventListener("click", function() {
@@ -825,14 +866,15 @@ function createPanelInstance(opts) {
     var msgNote = !ok && d.message ? noteHtml(trMsg(d.message), d.python === "missing" ? "err" : "warn") : "";
     var diagLbl = { ok: t("ok"), missing: t("missing"), unknown: t("unknown") };
     var progress = installing ? noteHtml(t("installDepsRunning") + (di && di.step ? " " + t("installDepsStep") + " " + di.step : ""), "info") : "";
-    var installBtn = !ok && d.python === "ok" ? '<div class="ow-diag-install"><button class="ow-btn" data-install-deps="1" type="button"' + (installing || busy ? " disabled" : "") + ">" + ic("download") + esc(installing ? t("installDepsRunning") : t("installDeps")) + '</button><div class="ow-hint">' + esc(t("installDepsHint")) + "</div></div>" : "";
+    var installWhy = whyAction("install-deps", { busy, installing, pythonOk: d.python === "ok" }, t);
+    var installBtn = !ok && d.python === "ok" ? '<div class="ow-diag-install"><button class="ow-btn" data-install-deps="1" type="button"' + whyAttr(installWhy) + ">" + ic("download") + esc(installing ? t("installDepsRunning") : t("installDeps")) + '</button><div class="ow-hint">' + esc(t("installDepsHint")) + "</div>" + (installWhy ? whyLine(installWhy) : "") + "</div>" : "";
     var html = '<div class="ow-card ow-diag"><span class="ow-badge ' + (ok ? "ok" : "warn") + '">' + (ok ? t("ready") : t("attention")) + '</span><div class="ow-diag-list"><div class="ow-diag-row"><span class="ow-k">' + t("python") + '</span><b class="' + (d.python === "ok" ? "ok" : "err") + '">' + esc(diagLbl[d.python] || d.python) + '</b></div><div class="ow-diag-row"><span class="ow-k">' + t("deps") + '</span><b class="' + (d.deps === "ok" ? "ok" : "err") + '">' + esc(diagLbl[d.deps] || d.deps) + "</b></div></div>" + (realPath ? '<div class="ow-diag-path">' + esc(d.pythonPath) + "</div>" : "") + (msgNote ? '<div class="ow-diag-note">' + msgNote + "</div>" : "") + (progress ? '<div class="ow-diag-note">' + progress + "</div>" : "") + installBtn + "</div>";
     secDiag.innerHTML = html;
     var ib = secDiag.querySelector('[data-install-deps="1"]');
     if (ib) ib.addEventListener("click", doInstallDeps);
   }
-  function fieldHtml(k, label, hint, placeholder) {
-    return '<div class="ow-field" data-f="' + k + '"><label>' + esc(label) + '</label><input type="text" value="' + esc(form && form[k] !== void 0 ? String(form[k]) : "") + '" placeholder="' + esc(placeholder || "") + '">' + (hint ? '<div class="ow-hint">' + hint + "</div>" : "") + "</div>";
+  function fieldHtml(k, label, hint, placeholder, locked) {
+    return '<div class="ow-field' + (locked ? " ow-field-locked" : "") + '" data-f="' + k + '"><label>' + esc(label) + (locked ? '<span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + '</label><input type="text" value="' + esc(form && form[k] !== void 0 ? String(form[k]) : "") + '" placeholder="' + esc(placeholder || "") + '"' + (locked ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + ">" + (hint ? '<div class="ow-hint">' + hint + "</div>" : "") + "</div>";
   }
   function renderConfigRegion() {
     var di = snap && snap.chat2apiDirInfo || null;
@@ -841,7 +883,11 @@ function createPanelInstance(opts) {
     var dirHint = esc(t("dirHint")) + (effDir ? "<br>" + esc(t("dirEffective")) + " " + esc(effDir) + " (" + esc(t(srcKey)) + ")" : "");
     var needsConfirm = !!(di && (di.source === "custom-unconfirmed" || di.source === "custom-changed"));
     var confirmBtn = needsConfirm ? '<button class="ow-btn ow-btn-ghost" data-confirm-dir="1" type="button" title="' + esc(t("dirConfirmHint")) + '">' + ic("shield-check") + esc(t("dirConfirm")) + "</button>" : "";
-    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "") + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1") + fieldHtml("port", t("port"), "", "8000") + '</div><label class="ow-switch-row ow-flex ow-gap"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + '</span></label><div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
+    var rowOver = snap && snap.rowOverrides || {};
+    var isLocked = function(k) {
+      return rowOver[k] !== void 0;
+    };
+    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + '</span></label><div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
     secConfig.innerHTML = html;
     secConfig.querySelectorAll("input[type=text]").forEach(function(el) {
       el.addEventListener("input", function() {
@@ -874,103 +920,118 @@ function createPanelInstance(opts) {
     if (ae && secUsage.contains(ae) && ae.tagName === "INPUT") return;
     var cfg = snap && snap.config || form || null;
     var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
-    var url = "http://" + (cfg && cfg.host || "127.0.0.1") + ":" + (cfg && cfg.port || 8e3) + "/v1/usage?range=" + range;
     var body = "";
-    if (!cfgReady) {
+    var notes = "";
+    var view = usageView({
+      configured: cfgReady,
+      hasData: !!usage,
+      err: usageErr,
+      readAt: usageAt,
+      now: Date.now(),
+      hasSummary: !usage || !!usage.summary
+    });
+    if (view.state === "unconfigured") {
       body = '<p class="ow-muted">' + esc(t("saveFirst")) + "</p>";
-    } else if (usageOffline) {
-      body = '<p class="ow-warn">' + esc(t("unreachable").replace("{url}", url)) + "</p>";
-    } else if (!usage) {
+    } else if (view.state === "unknown") {
+      body = noteHtml(t("usageUnknown").replace("{reason}", view.reason), "warn");
+    } else if (view.state === "loading") {
       body = '<p class="ow-muted">' + esc(t("loading")) + "</p>";
     } else {
-      var s = usage.summary || { calls: 0, in_tokens: 0, out_tokens: 0, cached_tokens: 0, latency_ms: 0, errors: 0, estimated_calls: 0, cache_reported_calls: 0 };
-      var cacheReported = s.cache_reported_calls;
-      var cacheKnown = typeof cacheReported === "number" && cacheReported > 0;
-      var cacheFieldPresent = typeof cacheReported === "number";
-      var stats = [
-        [t("calls"), fmtC(s.calls), STAT_COLORS.calls],
-        [t("inTok"), fmtC(s.in_tokens), STAT_COLORS.inTok],
-        [t("outTok"), fmtC(s.out_tokens), STAT_COLORS.outTok]
-      ];
-      if (cacheKnown) {
-        var hitPct = s.in_tokens ? Math.round((s.cached_tokens || 0) / s.in_tokens * 100) : 0;
-        stats.push([t("cacheHit"), hitPct + "%", STAT_COLORS.cacheHit, t("cacheHitTip").replace("{0}", fmtC(s.cached_tokens || 0)).replace("{1}", fmtC(s.in_tokens || 0))]);
+      if (view.state === "stale") {
+        notes += noteHtml(t("usageStale").replace("{ago}", fmtDur(view.agoMs)).replace("{reason}", view.reason), "warn");
       }
-      stats.push([t("latency"), s.calls ? fmtDur(s.latency_ms / s.calls) : "-", STAT_COLORS.latency]);
-      if ((s.estimated_calls || 0) > 0) {
-        stats.push([t("est"), fmtC(s.estimated_calls), STAT_COLORS.est, t("estTip")]);
-      }
-      if ((s.errors || 0) > 0) {
-        stats.push([t("fail"), fmtC(s.errors), STAT_COLORS.errs]);
-      }
-      if (usage.priced && typeof s.cost === "number") {
-        stats.push([t("cost"), (usage.currency || "¥") + " " + fmtMoney(s.cost), STAT_COLORS.cost]);
-      }
-      body = '<div class="ow-stats">';
-      for (var i = 0; i < stats.length; i++) {
-        var sc = stats[i][2] ? ' style="--ow-sc:' + stats[i][2] + '"' : "";
-        var tip = stats[i][3] ? ' title="' + esc(stats[i][3]) + '"' : "";
-        body += '<div class="ow-stat"' + sc + tip + '><div class="v">' + esc(stats[i][1]) + '</div><div class="l">' + esc(stats[i][0]) + "</div></div>";
-      }
-      body += "</div>";
-      if (!cacheKnown && cacheFieldPresent && s.calls) {
-        body += '<p class="ow-muted ow-cache-note">' + esc(t("cacheNote")) + "</p>";
-      }
-      var rows = usage.per_model || [];
-      if (rows.length) {
-        var list = rows.map(function(m) {
-          return { model: m.model, calls: m.calls || 0, in: m.in_tokens || 0, out: m.out_tokens || 0, cached: m.cached_tokens || 0, lat: m.latency_ms || 0, err: m.errors || 0, cost: typeof m.cost === "number" ? m.cost : null };
-        });
-        list.sort(function(a, b) {
-          return b.in + b.out - (a.in + a.out);
-        });
-        var total = 0;
-        for (var gi = 0; gi < list.length; gi++) total += list[gi].in + list[gi].out;
-        var shown = list.slice(0, 6);
-        var restN = list.length - shown.length;
-        if (restN > 0) {
-          var o = { model: t("others").replace("{0}", restN), calls: 0, in: 0, out: 0, cached: 0, lat: 0, err: 0, cost: 0, other: true };
-          for (var gj = 0; gj < restN; gj++) {
-            var x = list[shown.length + gj];
-            o.calls += x.calls;
-            o.in += x.in;
-            o.out += x.out;
-            o.cached += x.cached;
-            o.lat += x.lat;
-            o.err += x.err;
-            if (x.cost != null) o.cost += x.cost;
-          }
-          shown.push(o);
+      var s = usage.summary || null;
+      if (!s) {
+        notes += noteHtml(t("usageNoSummary"), "warn");
+      } else {
+        var cacheReported = s.cache_reported_calls;
+        var cacheKnown = typeof cacheReported === "number" && cacheReported > 0;
+        var cacheFieldPresent = typeof cacheReported === "number";
+        var stats = [
+          [t("calls"), fmtC(s.calls), STAT_COLORS.calls],
+          [t("inTok"), fmtC(s.in_tokens), STAT_COLORS.inTok],
+          [t("outTok"), fmtC(s.out_tokens), STAT_COLORS.outTok]
+        ];
+        if (cacheKnown) {
+          var hitPct = s.in_tokens ? Math.round((s.cached_tokens || 0) / s.in_tokens * 100) : 0;
+          stats.push([t("cacheHit"), hitPct + "%", STAT_COLORS.cacheHit, t("cacheHitTip").replace("{0}", fmtC(s.cached_tokens || 0)).replace("{1}", fmtC(s.in_tokens || 0))]);
         }
-        body += '<div class="ow-mbar-list">';
-        for (var gk = 0; gk < shown.length; gk++) {
-          var mm = shown[gk];
-          var tk = mm.in + mm.out;
-          var pct = total ? tk / total * 100 : 0;
-          var avgs = mm.calls ? fmtDur(mm.lat / mm.calls) : "-";
-          var title = (mm.model || "") + " · " + fmtC(mm.calls) + " " + t("calls") + " · " + t("inTok") + " " + fmtC(mm.in) + " · " + t("outTok") + " " + fmtC(mm.out);
-          if (cacheKnown) title += " · " + t("cached") + " " + fmtC(mm.cached);
-          title += " · " + t("latency") + " " + avgs;
-          if (mm.err) title += " · " + t("fail") + " " + fmtC(mm.err);
-          if (usage.priced && mm.model && mm.cost != null && mm.model.indexOf(t("others").split("{0}")[0]) !== 0) {
-            title += " · " + t("cost") + " " + (usage.currency || "¥") + fmtMoney(mm.cost);
-          }
-          var barVar = mm.other ? "" : ' style="--ow-bar:' + BAR_COLORS[gk % BAR_COLORS.length] + '"';
-          body += '<div class="ow-mbar"' + barVar + ' title="' + esc(title) + '"><div class="ow-mbar-top"><span class="ow-mbar-nm">' + esc(mm.model || "-") + '</span><span class="ow-mbar-tk">' + fmtC(tk) + '</span><span class="ow-mbar-pct">' + Math.round(pct) + '%</span></div><div class="ow-mbar-track"><div class="ow-mbar-fill" style="width:' + Math.max(0.5, Math.min(100, pct)) + '%"></div></div></div>';
+        stats.push([t("latency"), s.calls ? fmtDur(s.latency_ms / s.calls) : "-", STAT_COLORS.latency]);
+        if ((s.estimated_calls || 0) > 0) {
+          stats.push([t("est"), fmtC(s.estimated_calls), STAT_COLORS.est, t("estTip")]);
+        }
+        if ((s.errors || 0) > 0) {
+          stats.push([t("fail"), fmtC(s.errors), STAT_COLORS.errs]);
+        }
+        if (usage.priced && typeof s.cost === "number") {
+          stats.push([t("cost"), (usage.currency || "¥") + " " + fmtMoney(s.cost), STAT_COLORS.cost]);
+        }
+        body = '<div class="ow-stats">';
+        for (var i = 0; i < stats.length; i++) {
+          var sc = stats[i][2] ? ' style="--ow-sc:' + stats[i][2] + '"' : "";
+          var tip = stats[i][3] ? ' title="' + esc(stats[i][3]) + '"' : "";
+          body += '<div class="ow-stat"' + sc + tip + '><div class="v">' + esc(stats[i][1]) + '</div><div class="l">' + esc(stats[i][0]) + "</div></div>";
         }
         body += "</div>";
-        var pr = prices || { currency: "¥", prices: {} };
-        var pmap = pr.prices || {};
-        var pRows = "";
-        for (var pj = 0; pj < list.length; pj++) {
-          var pm = list[pj].model;
-          var pv = pmap[pm] || {};
-          pRows += '<div class="ow-price-row"><span class="ow-price-nm" title="' + esc(pm) + '">' + esc(pm) + '</span><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="input" value="' + (pv.input === void 0 || pv.input === null ? "" : String(pv.input)) + '"><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="cached" value="' + (pv.cached === void 0 || pv.cached === null ? "" : String(pv.cached)) + '"><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="output" value="' + (pv.output === void 0 || pv.output === null ? "" : String(pv.output)) + '"></div>';
+        if (!cacheKnown && cacheFieldPresent && s.calls) {
+          body += '<p class="ow-muted ow-cache-note">' + esc(t("cacheNote")) + "</p>";
         }
-        var unpricedN = (usage.unpriced || []).length;
-        body += '<details class="ow-price"' + (priceOpen ? " open" : "") + '><summary class="ow-price-sum"><span class="ow-log-sum-lbl">' + esc(t("pricing")) + "</span>" + (unpricedN ? '<span class="ow-badge warn" title="' + esc(t("unpricedNote").replace("{0}", unpricedN)) + '">' + unpricedN + "</span>" : "") + '</summary><div class="ow-price-body"><div class="ow-price-h"><span class="ow-hint">' + esc(t("currencyLbl")) + '</span><input class="ow-price-cur" type="text" maxlength="8" data-price-currency="1" value="' + esc(pr.currency || "¥") + '" title="' + esc(t("currencyLbl")) + '"></div><div class="ow-price-cols"><span></span><span>' + esc(t("priceIn")) + "</span><span>" + esc(t("priceCached")) + "</span><span>" + esc(t("priceOut")) + "</span></div>" + pRows + '<div class="ow-price-foot"><span class="ow-hint">' + esc(t("priceHint") + (unpricedN ? " " + t("unpricedNote").replace("{0}", unpricedN) : "")) + '</span><button class="ow-btn ow-btn-ghost" data-save-prices="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div></details>";
-      } else {
-        body += '<p class="ow-muted">' + esc(t("noCalls")) + "</p>";
+        var rows = usage.per_model || [];
+        if (rows.length) {
+          var list = rows.map(function(m) {
+            return { model: m.model, calls: m.calls || 0, in: m.in_tokens || 0, out: m.out_tokens || 0, cached: m.cached_tokens || 0, lat: m.latency_ms || 0, err: m.errors || 0, cost: typeof m.cost === "number" ? m.cost : null };
+          });
+          list.sort(function(a, b) {
+            return b.in + b.out - (a.in + a.out);
+          });
+          var total = 0;
+          for (var gi = 0; gi < list.length; gi++) total += list[gi].in + list[gi].out;
+          var shown = list.slice(0, 6);
+          var restN = list.length - shown.length;
+          if (restN > 0) {
+            var o = { model: t("others").replace("{0}", restN), calls: 0, in: 0, out: 0, cached: 0, lat: 0, err: 0, cost: 0, other: true };
+            for (var gj = 0; gj < restN; gj++) {
+              var x = list[shown.length + gj];
+              o.calls += x.calls;
+              o.in += x.in;
+              o.out += x.out;
+              o.cached += x.cached;
+              o.lat += x.lat;
+              o.err += x.err;
+              if (x.cost != null) o.cost += x.cost;
+            }
+            shown.push(o);
+          }
+          body += '<div class="ow-mbar-list">';
+          for (var gk = 0; gk < shown.length; gk++) {
+            var mm = shown[gk];
+            var tk = mm.in + mm.out;
+            var pct = total ? tk / total * 100 : 0;
+            var avgs = mm.calls ? fmtDur(mm.lat / mm.calls) : "-";
+            var title = (mm.model || "") + " · " + fmtC(mm.calls) + " " + t("calls") + " · " + t("inTok") + " " + fmtC(mm.in) + " · " + t("outTok") + " " + fmtC(mm.out);
+            if (cacheKnown) title += " · " + t("cached") + " " + fmtC(mm.cached);
+            title += " · " + t("latency") + " " + avgs;
+            if (mm.err) title += " · " + t("fail") + " " + fmtC(mm.err);
+            if (usage.priced && mm.model && mm.cost != null && mm.model.indexOf(t("others").split("{0}")[0]) !== 0) {
+              title += " · " + t("cost") + " " + (usage.currency || "¥") + fmtMoney(mm.cost);
+            }
+            var barVar = mm.other ? "" : ' style="--ow-bar:' + BAR_COLORS[gk % BAR_COLORS.length] + '"';
+            body += '<div class="ow-mbar"' + barVar + ' title="' + esc(title) + '"><div class="ow-mbar-top"><span class="ow-mbar-nm">' + esc(mm.model || "-") + '</span><span class="ow-mbar-tk">' + fmtC(tk) + '</span><span class="ow-mbar-pct">' + Math.round(pct) + '%</span></div><div class="ow-mbar-track"><div class="ow-mbar-fill" style="width:' + Math.max(0.5, Math.min(100, pct)) + '%"></div></div></div>';
+          }
+          body += "</div>";
+          var pr = prices || { currency: "¥", prices: {} };
+          var pmap = pr.prices || {};
+          var pRows = "";
+          for (var pj = 0; pj < list.length; pj++) {
+            var pm = list[pj].model;
+            var pv = pmap[pm] || {};
+            pRows += '<div class="ow-price-row"><span class="ow-price-nm" title="' + esc(pm) + '">' + esc(pm) + '</span><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="input" value="' + (pv.input === void 0 || pv.input === null ? "" : String(pv.input)) + '"><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="cached" value="' + (pv.cached === void 0 || pv.cached === null ? "" : String(pv.cached)) + '"><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="output" value="' + (pv.output === void 0 || pv.output === null ? "" : String(pv.output)) + '"></div>';
+          }
+          var unpricedN = (usage.unpriced || []).length;
+          body += '<details class="ow-price"' + (priceOpen ? " open" : "") + '><summary class="ow-price-sum"><span class="ow-log-sum-lbl">' + esc(t("pricing")) + "</span>" + (unpricedN ? '<span class="ow-badge warn" title="' + esc(t("unpricedNote").replace("{0}", unpricedN)) + '">' + unpricedN + "</span>" : "") + '</summary><div class="ow-price-body"><div class="ow-price-h"><span class="ow-hint">' + esc(t("currencyLbl")) + '</span><input class="ow-price-cur" type="text" maxlength="8" data-price-currency="1" value="' + esc(pr.currency || "¥") + '" title="' + esc(t("currencyLbl")) + '"></div><div class="ow-price-cols"><span></span><span>' + esc(t("priceIn")) + "</span><span>" + esc(t("priceCached")) + "</span><span>" + esc(t("priceOut")) + "</span></div>" + pRows + '<div class="ow-price-foot"><span class="ow-hint">' + esc(t("priceHint") + (unpricedN ? " " + t("unpricedNote").replace("{0}", unpricedN) : "")) + '</span><button class="ow-btn ow-btn-ghost" data-save-prices="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div></details>";
+        } else {
+          body += '<p class="ow-muted">' + esc(t("noCalls")) + "</p>";
+        }
       }
     }
     var tabs = "";
@@ -985,7 +1046,7 @@ function createPanelInstance(opts) {
       });
     } catch (e) {
     }
-    secUsage.innerHTML = secHead("usage", t("usage")) + '<div class="ow-card ow-usage"><div class="ow-tabs">' + tabs + "</div>" + body + "</div>";
+    secUsage.innerHTML = secHead("usage", t("usage")) + '<div class="ow-card ow-usage"><div class="ow-tabs">' + tabs + "</div>" + notes + body + "</div>";
     try {
       secUsage.querySelectorAll("input[data-pm]").forEach(function(el) {
         var v = prior[el.getAttribute("data-pm") + "|" + el.getAttribute("data-pf")];
@@ -1262,6 +1323,34 @@ function createPanelInstance(opts) {
     }
   }
   return { destroy: destroyInstance, setLang };
+}
+function usageView(input) {
+  const i = input || {};
+  const err = String(i.err || "");
+  const now = Number(i.now) || 0;
+  const readAt = Number(i.readAt) || 0;
+  const agoMs = readAt > 0 && now >= readAt ? now - readAt : 0;
+  if (!i.configured) return { state: "unconfigured", reason: "", agoMs: 0 };
+  if (!i.hasData) {
+    return err ? { state: "unknown", reason: err, agoMs: 0 } : { state: "loading", reason: "", agoMs: 0 };
+  }
+  if (err) return { state: "stale", reason: err, agoMs };
+  if (i.hasSummary === false) return { state: "no-summary", reason: "", agoMs: 0 };
+  return { state: "fresh", reason: "", agoMs: 0 };
+}
+function whyAction(action, facts, say) {
+  const f = facts || {};
+  const t = (key) => typeof say === "function" ? say(key) : key;
+  if (action === "install-deps") {
+    if (f.installing) return t("installDepsRunning");
+    if (f.busy) return t("whyBusy");
+    if (f.pythonOk === false) return t("whyNoPython");
+    return "";
+  }
+  if (f.busy) return t("whyBusy");
+  if (action === "start" && f.running) return t("whyRunning");
+  if (action === "stop" && !f.running) return t("whyNotRunning");
+  return "";
 }
 var init_panel = __esm({
   "lib/panel.js"() {

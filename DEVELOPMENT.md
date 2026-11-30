@@ -186,7 +186,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——八个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——九个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -219,6 +219,13 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
   - `test/row-routes.test.js`：同一条规则走完整链路——`Config` 校验 → `apply(ctx,row)`
     → `/api/status` 报出 `rowOverrides` → `/api/config` 拒绝并列出 `refused`，且被拒
     的值不落盘。
+  - `test/usage-view.test.js`：用量卡片的两种"诚实"判定，抽成 `lib/panel.js` 的纯函数
+    后在这里钉住——`usageView()` 的六个状态互不相同（**"读不到"绝不渲染成 0 调用**、
+    失败刷新保留旧数据但标为陈旧并给出它有多旧、代理有响应却无汇总算未知而非空）、
+    `whyAction()` 的每个禁用原因（busy 优先、install-deps 的"正在装"优先于 busy、
+    没探测过 python 不算缺失），以及一条渲染层回归断言：诚实提示必须走独立缓冲
+    （`notes`）而不是 `body`——统计块会整体替换 `body`，曾经因此让陈旧提示算出来却
+    永远显示不出来。
 - `python -m unittest discover -s test/python -t .` —— 13 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`

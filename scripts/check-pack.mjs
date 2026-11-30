@@ -61,6 +61,7 @@ const FORBIDDEN = [
   [/__pycache__/, 'compiled python'],
   [/^test\//, 'development tests'],
   [/^docs\//, 'repository documentation'],
+  [/^preview\//, 'development harness pages'],
   [/^scripts\//, 'development scripts']
 ]
 
