@@ -869,6 +869,12 @@ class Handler(BaseHTTPRequestHandler):
         headers_sent = False
         client_gone = False
         cut_reason = ""
+        # Time to first token, measured where it actually happens: the moment the
+        # upstream produced its first line. Latency as a single number hides the
+        # difference between a slow model and a slow start, and that difference is
+        # what a user feels. Stays 0 when no chunk ever arrived - 0 means "not
+        # measured", which is the truth for a call that produced nothing.
+        ttft_ms = 0
         lines = r.iter_lines(decode_unicode=True)
         try:
             for raw in lines:
@@ -877,6 +883,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not headers_sent:
                     # First real line from upstream: from here on the response is
                     # a stream and can no longer become a JSON error.
+                    ttft_ms = int((time.time() - call_start) * 1000)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                     self.send_header("Cache-Control", "no-cache")
@@ -974,7 +981,7 @@ class Handler(BaseHTTPRequestHandler):
             usage_insert(build_usage_row(
                 model=model, status=200 if complete else 0, is_stream=True,
                 latency_ms=latency_ms, body=body,
-                upstream_usage=last_usage, error=error_note))
+                upstream_usage=last_usage, error=error_note, ttft_ms=ttft_ms))
 
     def _passthrough(self, r: requests.Response):
         try:

@@ -186,7 +186,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——九个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——十个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -226,12 +226,24 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     没探测过 python 不算缺失），以及一条渲染层回归断言：诚实提示必须走独立缓冲
     （`notes`）而不是 `body`——统计块会整体替换 `body`，曾经因此让陈旧提示算出来却
     永远显示不出来。
-- `python -m unittest discover -s test/python -t .` —— 13 个用例，跑在真实 socket
+  - `test/ttft-view.test.js`：`ttftAverage()`——首字延迟只按**真正计时过的样本**求平均。
+    表里存的是"计时样本之和 + 每个没有分片的调用一个 0"，除以全部调用数会给出"从未
+    开始过的调用也很快"的假象，除以 0 会渲染成 `NaN ms`；所以除数是计时样本数，
+    没有样本时返回 `null`（渲染层直接不显示这张卡）。另有一条渲染层回归断言：面板
+    不许自己拿 `ttft_ms / ttft_calls` 直接除。
+- `python -m unittest discover -s test/python -t .` —— 23 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`
   次）且重试耗尽才报错、上游只缺 `[DONE]` 时礼貌收尾、非法 JSON 400、
   超限 413（只凭 `Content-Length` 就拒，不去读 8 MiB）、非法 `Content-Length`
-  400、`/api/*` 透传也不吞坏 body。
+  400、`/api/*` 透传也不吞坏 body；**首字延迟真的被计时**（上游先睡 200 ms 再出
+  第一片，断言记录值 ≥180 ms）、没有分片时记 0 而不是编一个数、思考 token 单独
+  成列且**不叠加进输出**（`out_tokens` 仍是 200 而不是 350）、上游根本没上报
+  reasoning 字段时 `reasoning_reported=0`（"没告诉"≠"没思考"）。
+  - `test/python/test_usage_migration.py`：老库迁移——按 0.10 的 schema 建表并写入
+    一行，再导入模块，断言 `ttft_ms`/`reasoning_tokens`/`reasoning_reported` 三列被
+    补上、老行读出来是"未计时"（0）而不是"计时为 0"、聚合里 `ttft_calls` 只数真正
+    计时的样本（老行的 0 不参与平均）、重复导入幂等。
 - `python test/python/e2e_smoke.py` —— 不是单测：用你的 token 在本机另起一个端口
   的代理，真打一次 Open WebUI 流式请求，确认线上行为与单测一致（不碰控制文件、
   用临时 usage DB）。

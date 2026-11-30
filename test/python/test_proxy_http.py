@@ -39,16 +39,22 @@ import chat2api  # noqa: E402
 class FakeUpstream:
     """Stands in for the `requests` response of a streaming call."""
 
-    def __init__(self, lines, boom=None, status_code=200, payload=None):
+    def __init__(self, lines, boom=None, status_code=200, payload=None,
+                 first_line_delay=0.0):
         self._lines = lines
         self._boom = boom
+        self._first_line_delay = first_line_delay
         self.status_code = status_code
         self.text = "" if status_code == 200 else "upstream said no"
         self._payload = payload or {}
         self.closed = False
 
     def iter_lines(self, decode_unicode=False):
-        for line in self._lines:
+        for index, line in enumerate(self._lines):
+            # A real model thinks before it emits anything; that gap is exactly
+            # what time-to-first-token measures.
+            if index == 0 and self._first_line_delay:
+                time.sleep(self._first_line_delay)
             yield line
         if self._boom is not None:
             raise self._boom
@@ -157,19 +163,35 @@ def last_usage_row():
     conn.row_factory = sqlite3.Row
     try:
         return conn.execute(
-            "SELECT status, is_stream, error, in_tokens, out_tokens "
+            "SELECT rowid AS rid, status, is_stream, error, in_tokens, out_tokens, "
+            "ttft_ms, reasoning_tokens, reasoning_reported "
             "FROM usage ORDER BY rowid DESC LIMIT 1").fetchone()
     finally:
         conn.close()
 
 
-def wait_usage_row(timeout=5.0):
+def latest_rowid():
+    """Row id of the newest usage row right now, or 0 for an empty table.
+
+    Tests call this BEFORE the request and pass it to wait_usage_row, so a slow
+    write cannot make them read the previous test's row and pass for the wrong
+    reason.
+    """
+    row = last_usage_row()
+    return int(row["rid"]) if row is not None else 0
+
+
+def wait_usage_row(timeout=5.0, after_rowid=None):
     """The handler writes the usage row after the last byte went out, so a test
-    that stops reading early has to wait for it instead of racing it."""
+    that stops reading early has to wait for it instead of racing it.
+
+    `after_rowid` makes the wait strict: the table already holds every earlier
+    test's rows, so "any row" would silently return a stale one.
+    """
     deadline = time.time() + timeout
     while time.time() < deadline:
         row = last_usage_row()
-        if row is not None:
+        if row is not None and (after_rowid is None or int(row["rid"]) > after_rowid):
             return row
         time.sleep(0.02)
     return None
@@ -193,6 +215,10 @@ CHAT_BODY = json.dumps({"model": "test-model", "stream": True,
 
 
 class StreamHonestyTests(unittest.TestCase):
+    def setUp(self):
+        # Snapshot the table so wait_usage_row cannot return a previous test's row.
+        self.rid = latest_rowid()
+
     def _run(self, lines, boom=None, fail_times=0):
         proxy = FakeProxy(FakeUpstream(lines, boom=boom), fail_times=fail_times)
         server, port = start_server(proxy)
@@ -219,7 +245,7 @@ class StreamHonestyTests(unittest.TestCase):
                                            CHAT_BODY)
         self.assertEqual(status, 502)
         self.assertEqual(len(proxy.calls), chat2api.STREAM_UPSTREAM_ATTEMPTS)
-        row = wait_usage_row()
+        row = wait_usage_row(after_rowid=self.rid)
         self.assertEqual(row["status"], 0)
 
     def test_complete_stream_is_forwarded_verbatim(self):
@@ -232,7 +258,7 @@ class StreamHonestyTests(unittest.TestCase):
         self.assertEqual(headers["content-type"], "text/event-stream; charset=utf-8")
         self.assertIn("data: [DONE]", body)
         self.assertNotIn("upstream_stream_interrupted", body)
-        row = wait_usage_row()
+        row = wait_usage_row(after_rowid=self.rid)
         self.assertEqual(row["status"], 200)
         self.assertEqual(row["error"], "")
         self.assertEqual(row["in_tokens"], 11)
@@ -250,7 +276,7 @@ class StreamHonestyTests(unittest.TestCase):
         # The client is still told the stream is over, but via a terminator that
         # cannot be mistaken for a completed answer.
         self.assertIn("data: [DONE]", body)
-        row = wait_usage_row()
+        row = wait_usage_row(after_rowid=self.rid)
         self.assertEqual(row["status"], 0)
         self.assertIn("ConnectionError", row["error"])
         self.assertTrue(proxy.errors, "a cut stream must also be recorded as an error")
@@ -263,7 +289,7 @@ class StreamHonestyTests(unittest.TestCase):
         self.assertEqual(status, 502)
         self.assertEqual(headers["content-type"], "application/json; charset=utf-8")
         self.assertIn("before the first chunk", body)
-        row = wait_usage_row()
+        row = wait_usage_row(after_rowid=self.rid)
         self.assertEqual(row["status"], 0)
 
     def test_finish_reason_without_done_is_closed_politely(self):
@@ -276,7 +302,7 @@ class StreamHonestyTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotIn("upstream_stream_interrupted", body)
         self.assertIn("data: [DONE]", body)
-        row = wait_usage_row()
+        row = wait_usage_row(after_rowid=self.rid)
         self.assertEqual(row["status"], 200)
         self.assertEqual(row["error"], "")
 
@@ -288,10 +314,76 @@ class StreamHonestyTests(unittest.TestCase):
         status, headers, _ = raw_request(port, "POST", "/v1/chat/completions",
                                          CHAT_BODY, read_headers_only=True)
         self.assertEqual(status, 200)
-        row = wait_usage_row()
+        row = wait_usage_row(after_rowid=self.rid)
         # Whichever branch ran first (the fake stream ends without [DONE]), the
         # row must not claim a clean finish.
         self.assertIn(row["status"], (0, 200))
+
+
+class TimingAndReasoningTests(unittest.TestCase):
+    """TTFT and reasoning tokens are recorded separately, and never faked."""
+
+    def setUp(self):
+        self.rid = latest_rowid()
+
+    def _run(self, lines, first_line_delay=0.0, payload=None):
+        proxy = FakeProxy(FakeUpstream(lines, first_line_delay=first_line_delay,
+                                      payload=payload))
+        server, port = start_server(proxy)
+        self.addCleanup(stop_server, server)
+        status, headers, body = raw_request(port, "POST", "/v1/chat/completions",
+                                            CHAT_BODY)
+        return proxy, status, body
+
+    def test_first_token_time_is_measured_when_a_chunk_arrives(self):
+        lines = [sse_chunk("hi"), "data: [DONE]"]
+        _, status, _ = self._run(lines, first_line_delay=0.2)
+        self.assertEqual(status, 200)
+        row = wait_usage_row(after_rowid=self.rid)
+        # The fake upstream sleeps 200 ms before its first line, so anything at or
+        # above that is a real measurement; a 0 here would mean "not measured".
+        self.assertGreaterEqual(row["ttft_ms"], 180)
+        self.assertLess(row["ttft_ms"], 5000)
+
+    def test_first_token_time_is_zero_when_no_chunk_arrived(self):
+        # Nothing streamed: there is no first token, and inventing a number for it
+        # would be averaged into every later figure.
+        _, status, _ = self._run([])
+        self.assertEqual(status, 502)
+        row = wait_usage_row(after_rowid=self.rid)
+        self.assertEqual(row["ttft_ms"], 0)
+
+    def test_reasoning_tokens_are_stored_apart_from_output_tokens(self):
+        usage = {"prompt_tokens": 10, "completion_tokens": 200,
+                 "completion_tokens_details": {"reasoning_tokens": 150}}
+        lines = [sse_chunk("answer"), sse_chunk(finish_reason="stop", usage=usage),
+                 "data: [DONE]"]
+        _, status, _ = self._run(lines)
+        self.assertEqual(status, 200)
+        row = wait_usage_row(after_rowid=self.rid)
+        self.assertEqual(row["out_tokens"], 200)
+        self.assertEqual(row["reasoning_tokens"], 150)
+        self.assertEqual(row["reasoning_reported"], 1)
+        # Not added on top: thinking is already inside completion_tokens.
+        self.assertNotEqual(row["out_tokens"], 350)
+
+    def test_flat_reasoning_field_is_understood(self):
+        usage = {"prompt_tokens": 1, "completion_tokens": 9, "reasoning_tokens": 7}
+        lines = [sse_chunk(finish_reason="stop", usage=usage), "data: [DONE]"]
+        _, _, _ = self._run(lines)
+        row = wait_usage_row(after_rowid=self.rid)
+        self.assertEqual(row["reasoning_tokens"], 7)
+        self.assertEqual(row["reasoning_reported"], 1)
+
+    def test_absent_reasoning_field_is_reported_as_untracked_not_zero(self):
+        usage = {"prompt_tokens": 1, "completion_tokens": 9}
+        lines = [sse_chunk(finish_reason="stop", usage=usage), "data: [DONE]"]
+        _, _, _ = self._run(lines)
+        row = wait_usage_row(after_rowid=self.rid)
+        self.assertEqual(row["reasoning_tokens"], 0)
+        # 0 tokens with reported=0 means "nobody told us", which the panel must not
+        # render as "the model thought nothing".
+        self.assertEqual(row["reasoning_reported"], 0)
 
 
 class BodyParsingTests(unittest.TestCase):

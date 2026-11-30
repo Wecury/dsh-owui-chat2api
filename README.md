@@ -35,6 +35,11 @@ DeepSeek Harness (or any OpenAI-compatible client)
 - ⚡ Honest cache tracking: a cache-hit-rate card when the backend reports
   cached tokens, a clear note when it doesn't; estimated and failed calls are
   surfaced too
+- ⏱️ First-token time and thinking tokens as their own figures: time to the first
+  streamed chunk is measured where it happens and averaged only over calls that
+  were actually timed (no measured sample means the card is absent, not 0 ms), and
+  reasoning tokens get their own column with a note that they are already inside
+  the output count — never added twice
 - 🎯 Honest numbers: a failed usage read says *unknown* instead of showing
   0 calls, a stale read keeps its numbers but is labelled with how old they are
   and why the refresh failed, and a disabled button always says why it is disabled

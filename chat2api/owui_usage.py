@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS usage (
                                                 -- upstream response and was
                                                 -- zero-filled or estimated
     error       TEXT       NOT NULL DEFAULT '',
-    cache_reported INTEGER NOT NULL DEFAULT 0   -- 1 when the upstream response
+    cache_reported INTEGER NOT NULL DEFAULT 0,   -- 1 when the upstream response
                                                 -- itself carried a cache-token
                                                 -- field (cached_tokens or
                                                 -- prompt_tokens_details.*), so
@@ -63,6 +63,26 @@ CREATE TABLE IF NOT EXISTS usage (
                                                 -- "no hits" rather than "not
                                                 -- tracked". See
                                                 -- _cache_reported_from_usage.
+    ttft_ms     INTEGER    NOT NULL DEFAULT 0,   -- time from sending the request
+                                                -- to the first streamed chunk,
+                                                -- in ms. 0 = not measured
+                                                -- (non-streamed call, or the
+                                                -- stream never produced a
+                                                -- chunk). A measured 0 is
+                                                -- impossible, so 0 is a safe
+                                                -- "unknown" marker here.
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0,  -- thinking tokens, when the
+                                                -- upstream reports them
+                                                -- separately from
+                                                -- completion_tokens. They are
+                                                -- NOT added to out_tokens:
+                                                -- vLLM/OpenAI already include
+                                                -- them there, and summing both
+                                                -- would double-count.
+    reasoning_reported INTEGER NOT NULL DEFAULT 0 -- 1 when the upstream carried a
+                                                -- reasoning-token field, so 0
+                                                -- means "thought nothing"
+                                                -- rather than "not tracked".
 );
 CREATE INDEX IF NOT EXISTS usage_ts_idx   ON usage(ts);
 CREATE INDEX IF NOT EXISTS usage_model_idx ON usage(model);
@@ -96,6 +116,23 @@ def _usage_init():
             conn.execute(
                 "ALTER TABLE usage ADD COLUMN cache_reported INTEGER NOT NULL DEFAULT 0"
             )
+        # 0.11: TTFT and reasoning tokens get their own columns. Old rows default
+        # to 0 and 0-reported, which reads as "not measured" / "not tracked" -
+        # the honest answer for a row written before we ever looked. Nothing is
+        # back-filled: a latency we never timed cannot be recovered, and making
+        # one up would poison every average computed from the table afterwards.
+        if "ttft_ms" not in cols:
+            conn.execute(
+                "ALTER TABLE usage ADD COLUMN ttft_ms INTEGER NOT NULL DEFAULT 0"
+            )
+        if "reasoning_tokens" not in cols:
+            conn.execute(
+                "ALTER TABLE usage ADD COLUMN reasoning_tokens INTEGER NOT NULL DEFAULT 0"
+            )
+        if "reasoning_reported" not in cols:
+            conn.execute(
+                "ALTER TABLE usage ADD COLUMN reasoning_reported INTEGER NOT NULL DEFAULT 0"
+            )
         # Same treatment for the effort cache: rows written before 0.10.2 recorded
         # only whether the single "high" probe passed, so '' marks their levels as
         # unknown and the next scan re-probes that model level by level.
@@ -123,8 +160,9 @@ def usage_insert(row: dict):
         conn.execute(
             "INSERT INTO usage "
             "(ts, model, in_tokens, out_tokens, cached_tokens, "
-            " latency_ms, status, is_stream, estimated, error, cache_reported) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            " latency_ms, status, is_stream, estimated, error, cache_reported, "
+            " ttft_ms, reasoning_tokens, reasoning_reported) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 row["ts"],
                 row["model"],
@@ -137,6 +175,9 @@ def usage_insert(row: dict):
                 1 if row.get("estimated") else 0,
                 str(row.get("error") or "")[:500],
                 1 if row.get("cache_reported") else 0,
+                int(row.get("ttft_ms") or 0),
+                int(row.get("reasoning_tokens") or 0),
+                1 if row.get("reasoning_reported") else 0,
             ),
         )
         # Bounded history: occasionally drop rows older than the retention
@@ -242,7 +283,8 @@ def usage_query(range_kind: str = "today", limit: int = 0) -> dict:
         if range_kind == "recent":
             rows = conn.execute(
                 "SELECT ts, model, in_tokens, out_tokens, cached_tokens, "
-                "latency_ms, status, is_stream, estimated, error, cache_reported "
+                "latency_ms, status, is_stream, estimated, error, cache_reported, "
+                "ttft_ms, reasoning_tokens, reasoning_reported "
                 "FROM usage ORDER BY ts DESC LIMIT ?",
                 (int(limit) if limit else 100,),
             ).fetchall()
@@ -257,7 +299,12 @@ def usage_query(range_kind: str = "today", limit: int = 0) -> dict:
             "  COALESCE(SUM(latency_ms),0)    AS latency_ms, "
             "  COALESCE(SUM(status != 200),0) AS errors, "
             "  COALESCE(SUM(estimated),0)     AS estimated_calls, "
-            "  COALESCE(SUM(cache_reported),0) AS cache_reported_calls "
+            "  COALESCE(SUM(cache_reported),0) AS cache_reported_calls, "
+            "  COALESCE(SUM(ttft_ms),0)       AS ttft_ms, "
+            "  COALESCE(SUM(ttft_ms > 0),0)   AS ttft_calls, "
+            "  COALESCE(SUM(is_stream),0)     AS stream_calls, "
+            "  COALESCE(SUM(reasoning_tokens),0)    AS reasoning_tokens, "
+            "  COALESCE(SUM(reasoning_reported),0)  AS reasoning_reported_calls "
             f"FROM usage {where}",
             params,
         ).fetchone()
@@ -271,7 +318,12 @@ def usage_query(range_kind: str = "today", limit: int = 0) -> dict:
             "  COALESCE(SUM(latency_ms),0)    AS latency_ms, "
             "  COALESCE(SUM(status != 200),0) AS errors, "
             "  COALESCE(SUM(estimated),0)     AS estimated_calls, "
-            "  COALESCE(SUM(cache_reported),0) AS cache_reported_calls "
+            "  COALESCE(SUM(cache_reported),0) AS cache_reported_calls, "
+            "  COALESCE(SUM(ttft_ms),0)       AS ttft_ms, "
+            "  COALESCE(SUM(ttft_ms > 0),0)   AS ttft_calls, "
+            "  COALESCE(SUM(is_stream),0)     AS stream_calls, "
+            "  COALESCE(SUM(reasoning_tokens),0)    AS reasoning_tokens, "
+            "  COALESCE(SUM(reasoning_reported),0)  AS reasoning_reported_calls "
             f"FROM usage {where} GROUP BY model ORDER BY calls DESC",
             params,
         ).fetchall()
@@ -282,7 +334,10 @@ def usage_query(range_kind: str = "today", limit: int = 0) -> dict:
             "  COUNT(*)                       AS calls, "
             "  COALESCE(SUM(in_tokens),0)     AS in_tokens, "
             "  COALESCE(SUM(out_tokens),0)    AS out_tokens, "
-            "  COALESCE(SUM(cached_tokens),0) AS cached_tokens "
+            "  COALESCE(SUM(cached_tokens),0) AS cached_tokens, "
+            "  COALESCE(SUM(ttft_ms),0)       AS ttft_ms, "
+            "  COALESCE(SUM(ttft_ms > 0),0)   AS ttft_calls, "
+            "  COALESCE(SUM(reasoning_tokens),0)    AS reasoning_tokens "
             f"FROM usage {where} GROUP BY day ORDER BY day",
             params,
         ).fetchall()
@@ -345,6 +400,40 @@ def _cache_reported_from_usage(usage: dict) -> int:
     if isinstance(details, dict) and "cached_tokens" in details:
         return 1
     if "cached_tokens" in usage:
+        return 1
+    return 0
+
+
+def _reasoning_tokens_from_usage(usage: dict) -> int:
+    """Thinking-token count, when the upstream reports it apart from completion.
+
+    These are a SUBSET of completion_tokens in the OpenAI/vLLM shape
+    (`completion_tokens_details.reasoning_tokens`), so they are stored in their
+    own column and never added to out_tokens - a total that counts thinking
+    twice would be wrong in a way that is hard to notice."""
+    if not isinstance(usage, dict):
+        return 0
+    details = usage.get("completion_tokens_details")
+    if isinstance(details, dict):
+        v = details.get("reasoning_tokens")
+        if isinstance(v, (int, float)):
+            return int(v)
+    # Some gateways flatten it to the top level instead.
+    v = usage.get("reasoning_tokens")
+    if isinstance(v, (int, float)):
+        return int(v)
+    return 0
+
+
+def _reasoning_reported_from_usage(usage: dict) -> int:
+    """1 when the upstream carried a reasoning-token field at all, so a stored 0
+    means "the model thought nothing" rather than "nobody told us"."""
+    if not isinstance(usage, dict):
+        return 0
+    details = usage.get("completion_tokens_details")
+    if isinstance(details, dict) and "reasoning_tokens" in details:
+        return 1
+    if "reasoning_tokens" in usage:
         return 1
     return 0
 
@@ -421,6 +510,7 @@ def build_usage_row(
     upstream_usage: dict | None = None,
     completion_text: str = "",
     error: str = "",
+    ttft_ms: int = 0,
 ) -> dict:
     """Compose one usage row from everything we know about a call.
 
@@ -428,6 +518,8 @@ def build_usage_row(
     non-streamed body); may be None on the no-usage branch.
     `completion_text` is only used by the estimation fallback path; for
     streaming we don't buffer the whole completion, so that estimate stays 0.
+    `ttft_ms` is 0 when nothing was measured - it is never guessed, because a
+    latency invented here would be averaged into every figure downstream.
     """
     row = {
         "ts": time.time(),
@@ -441,6 +533,9 @@ def build_usage_row(
         "estimated": False,
         "error": error or "",
         "cache_reported": 0,
+        "ttft_ms": max(0, int(ttft_ms or 0)),
+        "reasoning_tokens": 0,
+        "reasoning_reported": 0,
     }
 
     used_upstream = False
@@ -452,6 +547,8 @@ def build_usage_row(
             row["out_tokens"] = int(ct or 0)
             row["cached_tokens"] = _cached_tokens_from_usage(upstream_usage)
             row["cache_reported"] = _cache_reported_from_usage(upstream_usage)
+            row["reasoning_tokens"] = _reasoning_tokens_from_usage(upstream_usage)
+            row["reasoning_reported"] = _reasoning_reported_from_usage(upstream_usage)
             used_upstream = True
 
     if not used_upstream and status == 200:

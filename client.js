@@ -29,6 +29,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var panel_exports = {};
 __export(panel_exports, {
   createPanelInstance: () => createPanelInstance,
+  ttftAverage: () => ttftAverage,
   usageView: () => usageView,
   whyAction: () => whyAction
 });
@@ -115,6 +116,10 @@ function createPanelInstance(opts) {
       cacheHit: "Cache hit",
       cacheHitTip: "Cached tokens: {0} of {1} prompt",
       cacheNote: "Backend does not report cache hits - cache not counted",
+      ttft: "First token",
+      ttftTip: "Average time to the first streamed chunk, over {0} of {1} streamed calls - the rest produced no chunk to time",
+      reasoning: "Thinking",
+      reasoningTip: "Reasoning tokens reported by the backend. They are already inside the output count, so do not add them again",
       est: "Estimated",
       estTip: "Calls whose usage was estimated because the backend returned no usage data",
       fail: "Failed",
@@ -242,6 +247,10 @@ function createPanelInstance(opts) {
       cacheHit: "缓存命中",
       cacheHitTip: "命中 {0} / 输入 {1} tokens",
       cacheNote: "后端未上报缓存命中,缓存不计入统计",
+      ttft: "首字延迟",
+      ttftTip: "第一个流式分片到达的平均耗时,统计 {0} / {1} 次流式调用 - 其余调用没有分片可计时",
+      reasoning: "思考",
+      reasoningTip: "后端单独上报的推理 token。它们已包含在输出计数里,不要重复相加",
       est: "估算",
       estTip: "后端未回传用量,按请求大小估算的调用数",
       fail: "失败",
@@ -956,7 +965,21 @@ function createPanelInstance(opts) {
           var hitPct = s.in_tokens ? Math.round((s.cached_tokens || 0) / s.in_tokens * 100) : 0;
           stats.push([t("cacheHit"), hitPct + "%", STAT_COLORS.cacheHit, t("cacheHitTip").replace("{0}", fmtC(s.cached_tokens || 0)).replace("{1}", fmtC(s.in_tokens || 0))]);
         }
+        var ttftMs = ttftAverage(s);
+        if (ttftMs !== null) {
+          stats.push([
+            t("ttft"),
+            fmtDur(ttftMs),
+            STAT_COLORS.ttft,
+            t("ttftTip").replace("{0}", fmtC(s.ttft_calls)).replace("{1}", fmtC(s.stream_calls || 0))
+          ]);
+        }
         stats.push([t("latency"), s.calls ? fmtDur(s.latency_ms / s.calls) : "-", STAT_COLORS.latency]);
+        var reasoningReported = s.reasoning_reported_calls;
+        var reasoningKnown = typeof reasoningReported === "number" && reasoningReported > 0;
+        if (reasoningKnown) {
+          stats.push([t("reasoning"), fmtC(s.reasoning_tokens), STAT_COLORS.reasoning, t("reasoningTip")]);
+        }
         if ((s.estimated_calls || 0) > 0) {
           stats.push([t("est"), fmtC(s.estimated_calls), STAT_COLORS.est, t("estTip")]);
         }
@@ -979,7 +1002,7 @@ function createPanelInstance(opts) {
         var rows = usage.per_model || [];
         if (rows.length) {
           var list = rows.map(function(m) {
-            return { model: m.model, calls: m.calls || 0, in: m.in_tokens || 0, out: m.out_tokens || 0, cached: m.cached_tokens || 0, lat: m.latency_ms || 0, err: m.errors || 0, cost: typeof m.cost === "number" ? m.cost : null };
+            return { model: m.model, calls: m.calls || 0, in: m.in_tokens || 0, out: m.out_tokens || 0, cached: m.cached_tokens || 0, lat: m.latency_ms || 0, err: m.errors || 0, cost: typeof m.cost === "number" ? m.cost : null, ttft: m.ttft_ms || 0, ttftCalls: m.ttft_calls || 0, reasoning: m.reasoning_tokens || 0, reasoningCalls: m.reasoning_reported_calls || 0 };
           });
           list.sort(function(a, b) {
             return b.in + b.out - (a.in + a.out);
@@ -989,7 +1012,7 @@ function createPanelInstance(opts) {
           var shown = list.slice(0, 6);
           var restN = list.length - shown.length;
           if (restN > 0) {
-            var o = { model: t("others").replace("{0}", restN), calls: 0, in: 0, out: 0, cached: 0, lat: 0, err: 0, cost: 0, other: true };
+            var o = { model: t("others").replace("{0}", restN), calls: 0, in: 0, out: 0, cached: 0, lat: 0, err: 0, cost: 0, ttft: 0, ttftCalls: 0, reasoning: 0, reasoningCalls: 0, other: true };
             for (var gj = 0; gj < restN; gj++) {
               var x = list[shown.length + gj];
               o.calls += x.calls;
@@ -998,6 +1021,10 @@ function createPanelInstance(opts) {
               o.cached += x.cached;
               o.lat += x.lat;
               o.err += x.err;
+              o.ttft += x.ttft;
+              o.ttftCalls += x.ttftCalls;
+              o.reasoning += x.reasoning;
+              o.reasoningCalls += x.reasoningCalls;
               if (x.cost != null) o.cost += x.cost;
             }
             shown.push(o);
@@ -1011,6 +1038,9 @@ function createPanelInstance(opts) {
             var title = (mm.model || "") + " · " + fmtC(mm.calls) + " " + t("calls") + " · " + t("inTok") + " " + fmtC(mm.in) + " · " + t("outTok") + " " + fmtC(mm.out);
             if (cacheKnown) title += " · " + t("cached") + " " + fmtC(mm.cached);
             title += " · " + t("latency") + " " + avgs;
+            var mTtft = ttftAverage({ ttft_ms: mm.ttft, ttft_calls: mm.ttftCalls });
+            if (mTtft !== null) title += " · " + t("ttft") + " " + fmtDur(mTtft);
+            if (mm.reasoningCalls > 0) title += " · " + t("reasoning") + " " + fmtC(mm.reasoning);
             if (mm.err) title += " · " + t("fail") + " " + fmtC(mm.err);
             if (usage.priced && mm.model && mm.cost != null && mm.model.indexOf(t("others").split("{0}")[0]) !== 0) {
               title += " · " + t("cost") + " " + (usage.currency || "¥") + fmtMoney(mm.cost);
@@ -1191,7 +1221,7 @@ function createPanelInstance(opts) {
   var SEC_COLOR = { status: "#60a5fa", config: "#a78bfa", usage: "#34d399", log: "#fbbf24" };
   var SEC_ICON = { status: "activity", config: "settings", usage: "chart-bar", log: "file-text" };
   var BAR_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#22d3ee"];
-  var STAT_COLORS = { calls: "#60a5fa", inTok: "#34d399", outTok: "#f472b6", cached: "#a78bfa", cacheHit: "#a78bfa", latency: "#94a3b8", errs: "#f87171", est: "#fb923c", cost: "#fbbf24" };
+  var STAT_COLORS = { calls: "#60a5fa", inTok: "#34d399", outTok: "#f472b6", cached: "#a78bfa", cacheHit: "#a78bfa", latency: "#94a3b8", ttft: "#22d3ee", reasoning: "#c084fc", errs: "#f87171", est: "#fb923c", cost: "#fbbf24" };
   function secHead(key, label) {
     var c = SEC_COLOR[key];
     return '<div class="ow-sec-h"' + (c ? ' style="--ow-hc:' + c + '"' : "") + ">" + ic(SEC_ICON[key] || "") + esc(label) + "</div>";
@@ -1323,6 +1353,13 @@ function createPanelInstance(opts) {
     }
   }
   return { destroy: destroyInstance, setLang };
+}
+function ttftAverage(summary) {
+  const s = summary || {};
+  const measured = Number(s.ttft_calls) || 0;
+  if (measured <= 0) return null;
+  const total = Number(s.ttft_ms) || 0;
+  return total / measured;
 }
 function usageView(input) {
   const i = input || {};
