@@ -127,6 +127,17 @@ EFFORT_LEVELS = {
 # a fixed low/medium/high set made the picker offer values the backend 400s on.
 EFFORT_PROBE_LEVELS = ("minimal", "low", "medium", "high", "xhigh", "max")
 
+# Largest request body we accept. Chat payloads carry the whole conversation, so
+# this is generous, but it must be a number the client can be told about: an
+# oversized body is answered 413 with the actual size, not silently emptied.
+MAX_BODY_BYTES = 8 * 1024 * 1024
+
+# How many times a streaming call is retried when the upstream fails BEFORE the
+# first byte reached the client. Nothing has been written downstream yet, so a retry
+# cannot duplicate output; once the stream is running a failure is reported instead.
+STREAM_UPSTREAM_ATTEMPTS = 3
+STREAM_RETRY_DELAY_S = 0.3
+
 CHROME_PATHS = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
@@ -583,6 +594,15 @@ def scan_efforts(proxy: "Proxy", force: bool = False) -> dict[str, dict]:
     return result
 
 
+class _BodyError(Exception):
+    """A request body we refuse to parse. `code` is the HTTP status to answer."""
+
+    def __init__(self, code: int, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -612,15 +632,38 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _read_body(self) -> dict:
-        length = int(self.headers.get("Content-Length") or 0)
+        """Parse the request body, or raise _BodyError with the status to answer.
+
+        Returning {} on a bad body (the old behaviour) turned every parse failure
+        into a misleading "Request body is missing the messages field" 400, and an
+        oversized body into the same thing - the client could not tell "you sent
+        too much" from "you forgot the field". The caller answers the code here.
+        """
+        raw_length = self.headers.get("Content-Length")
+        try:
+            length = int(raw_length or 0)
+        except (TypeError, ValueError):
+            raise _BodyError(400, f"Invalid Content-Length header: {raw_length!r}")
+        if length < 0:
+            raise _BodyError(400, f"Invalid Content-Length header: {raw_length!r}")
         if length == 0:
             return {}
-        if length > 8 * 1024 * 1024:  # refuse oversized bodies before reading
-            return {}
+        if length > MAX_BODY_BYTES:
+            # Refuse before reading: reading 8 MiB+ just to discard it wastes the
+            # connection and can stall the handler behind a slow client.
+            raise _BodyError(413, f"Request body is {length} bytes, over the "
+                                  f"{MAX_BODY_BYTES}-byte limit")
         try:
-            return json.loads(self.rfile.read(length))
-        except Exception:
-            return {}
+            raw = self.rfile.read(length)
+        except (BrokenPipeError, ConnectionResetError):
+            raise _BodyError(400, "Client disconnected while sending the body")
+        try:
+            parsed = json.loads(raw)
+        except Exception as e:
+            raise _BodyError(400, f"Request body is not valid JSON: {str(e)[:200]}")
+        if not isinstance(parsed, dict):
+            raise _BodyError(400, "Request body must be a JSON object")
+        return parsed
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -692,14 +735,25 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/v1/chat/completions", "/api/chat/completions"):
             self._chat()
         elif path.startswith("/api/"):
-            r = proxy.call("POST", path, json=self._read_body())
+            try:
+                body = self._read_body()
+            except _BodyError as e:
+                self._error(e.code, e.message)
+                return
+            r = proxy.call("POST", path, json=body)
             self._passthrough(r)
         else:
             self._error(404, f"Unknown path: {path}")
 
     def _chat(self):
         proxy: Proxy = self.server.proxy
-        body = self._read_body()
+        try:
+            body = self._read_body()
+        except _BodyError as e:
+            # Answer with the real reason (413 oversized, 400 malformed) instead of
+            # the old catch-all "missing the messages field".
+            self._error(e.code, e.message)
+            return
         if not body.get("messages"):
             self._error(400, "Request body is missing the messages field")
             return
@@ -720,21 +774,36 @@ class Handler(BaseHTTPRequestHandler):
             body["stream_options"] = {"include_usage": True}
         model = body.get("model")
         call_start = time.time()
-        try:
-            r = proxy.call("POST", "/api/chat/completions", json=body, stream=stream)
-        except Exception as e:
+        # Before anything reaches the client, a transient upstream failure is worth
+        # another try: a dropped connection at connect time is exactly the case a
+        # user's retry would have fixed anyway, and the client cannot tell the
+        # difference (it has not received a byte). Once the stream is running, a
+        # retry would duplicate the answer, so it stops there - which is why this
+        # loop lives here, not inside the streaming block.
+        attempts = STREAM_UPSTREAM_ATTEMPTS if stream else 1
+        r = None
+        last_error = None
+        for attempt in range(attempts):
+            try:
+                r = proxy.call("POST", "/api/chat/completions", json=body, stream=stream)
+                break
+            except requests.exceptions.RequestException as e:
+                last_error = e
+                if attempt + 1 < attempts:
+                    time.sleep(STREAM_RETRY_DELAY_S)
+        if r is None:
             # Upstream unreachable or hung (connect failure / read timeout):
             # answer cleanly instead of letting the handler die with the
             # connection unanswered - otherwise every retry just looks like
             # "no response".
             latency_ms = int((time.time() - call_start) * 1000)
-            proxy._record_error("chat", 0, f"{type(e).__name__}: {str(e)[:300]}")
+            detail = f"{type(last_error).__name__}: {str(last_error)[:300]}"
+            proxy._record_error("chat", 0, detail)
             usage_insert(build_usage_row(
                 model=model, status=0, is_stream=stream,
                 latency_ms=latency_ms, body=body,
-                upstream_usage=None, error=f"{type(e).__name__}: {str(e)[:200]}"))
-            self._error(502, "Upstream request failed",
-                        f"{type(e).__name__}: {str(e)[:300]}")
+                upstream_usage=None, error=f"{type(last_error).__name__}: {str(last_error)[:200]}"))
+            self._error(502, "Upstream request failed", detail)
             return
         latency_ms = int((time.time() - call_start) * 1000)
         if r.status_code != 200:
@@ -775,7 +844,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, payload)
             return
 
-        # Streaming: forward SSE lines as-is. Two gotchas that break strict
+        # Streaming: forward SSE lines as-is. Three gotchas that break strict
         # clients (e.g. the eventsource-parser used by several agents):
         #   1. SSE events MUST be separated by a blank line (\n\n); otherwise
         #      the parser accumulates every `data:` line into one event and the
@@ -783,6 +852,13 @@ class Handler(BaseHTTPRequestHandler):
         #   2. Some upstreams keep the connection alive after [DONE], so we stop
         #      reading at [DONE] and close the downstream connection to give the
         #      client a prompt end-of-stream.
+        #   3. A stream that is CUT before [DONE] must not look like a completed
+        #      answer. The old code synthesised finish_reason "stop" and [DONE],
+        #      which is indistinguishable from a real end: the client showed a
+        #      truncated reply as a finished one. Now the headers are only sent once
+        #      the upstream produced its first line (so a failure before that is
+        #      still a clean JSON error), and a cut is reported as an explicit
+        #      error event with no finish_reason.
         #
         # While forwarding we also watch each `data: {...}` line for a `usage`
         # field. OpenAI/vLLM put the cumulative snapshot on the final chunk
@@ -790,16 +866,24 @@ class Handler(BaseHTTPRequestHandler):
         last_usage: dict | None = None
         saw_done = False
         last_finish_reason: str | None = None
-        self.send_response(200)
-        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache")
-        self.send_header("Connection", "close")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
+        headers_sent = False
+        client_gone = False
+        cut_reason = ""
+        lines = r.iter_lines(decode_unicode=True)
         try:
-            for raw in r.iter_lines(decode_unicode=True):
+            for raw in lines:
                 if not raw:
                     continue
+                if not headers_sent:
+                    # First real line from upstream: from here on the response is
+                    # a stream and can no longer become a JSON error.
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("Connection", "close")
+                    self.send_header("Access-Control-Allow-Origin", "*")
+                    self.end_headers()
+                    headers_sent = True
                 self.wfile.write((raw + "\n\n").encode("utf-8"))
                 self.wfile.flush()
                 if raw.strip() == "data: [DONE]":
@@ -823,40 +907,74 @@ class Handler(BaseHTTPRequestHandler):
                                 pass
                         except Exception:
                             pass  # not every data: line is JSON; ignore
-        except (BrokenPipeError, ConnectionResetError,
-                requests.exceptions.RequestException):
-            pass  # client disconnected, or the upstream stream was cut mid-read
+        except (BrokenPipeError, ConnectionResetError):
+            client_gone = True  # the caller hung up; nobody is left to tell
+        except requests.exceptions.RequestException as e:
+            cut_reason = f"{type(e).__name__}: {str(e)[:200]}"
+        except Exception as e:
+            cut_reason = f"{type(e).__name__}: {str(e)[:200]}"
         finally:
-            # Long upstream responses (big context, long generations) are
-            # sometimes cut by an idle/stream timeout before the terminal
-            # `data: [DONE]` — or even before the chunk carrying finish_reason.
-            # Closing the downstream connection right there makes strict clients
-            # fail with "Stream ended without finish_reason". So end the stream
-            # gracefully instead: repeat a final chunk with the finish_reason
-            # we saw (or "stop") plus any usage, then emit [DONE].
-            if not saw_done:
+            r.close()
+            self.close_connection = True
+            if not headers_sent:
+                # Nothing was written downstream yet, so the honest answer is still
+                # possible: a plain error instead of an empty "successful" stream.
+                if client_gone:
+                    reason = "client-disconnected"
+                else:
+                    reason = cut_reason or "upstream closed the stream before the first chunk"
+                    proxy._record_error("chat", 0, reason)
+                usage_insert(build_usage_row(
+                    model=model, status=0, is_stream=True,
+                    latency_ms=latency_ms, body=body,
+                    upstream_usage=None, error=reason))
+                if not client_gone:
+                    try:
+                        self._error(502, "Upstream stream failed before the first chunk",
+                                    reason)
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        pass
+                return
+            if not saw_done and last_finish_reason and not cut_reason and not client_gone:
+                # The upstream sent the terminal chunk but never [DONE] (some
+                # gateways do this on purpose, others drop the connection right
+                # after the last chunk). The answer itself is complete, so close
+                # the stream politely instead of calling it an interruption.
                 try:
-                    if not last_finish_reason:
-                        self.wfile.write(("data: " + json.dumps({
-                            "id": "chatcmpl-" + str(int(time.time() * 1000)),
-                            "object": "chat.completion.chunk",
-                            "created": int(time.time()),
-                            "model": model,
-                            "choices": [{"index": 0, "delta": {},
-                                         "finish_reason": "stop"}],
-                            "usage": last_usage,
-                        }) + "\n\n").encode("utf-8"))
                     self.wfile.write(b"data: [DONE]\n\n")
                     self.wfile.flush()
                 except (BrokenPipeError, ConnectionResetError, OSError):
-                    pass
-            r.close()
-            self.close_connection = True
+                    client_gone = True
+            elif not saw_done and not client_gone:
+                # Mid-stream cut. Report it as an error event; do NOT emit a
+                # finish_reason, because that is what makes a truncated reply look
+                # complete to the client.
+                proxy._record_error("chat", 0, cut_reason or "stream-interrupted")
+                try:
+                    self.wfile.write(("data: " + json.dumps({
+                        "error": {
+                            "message": "Upstream stream was interrupted before it finished",
+                            "type": "upstream_stream_interrupted",
+                            "detail": cut_reason or "no [DONE] from upstream",
+                            "partial": True,
+                            "finish_reason_seen": last_finish_reason,
+                        },
+                    }, ensure_ascii=False) + "\n\n").encode("utf-8"))
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    client_gone = True
+            complete = saw_done or (bool(last_finish_reason) and not cut_reason)
+            if client_gone:
+                error_note = "client-disconnected"
+            elif complete:
+                error_note = "" if last_usage is not None else "no-usage-in-stream"
+            else:
+                error_note = cut_reason or "stream-interrupted"
             usage_insert(build_usage_row(
-                model=model, status=200, is_stream=True,
+                model=model, status=200 if complete else 0, is_stream=True,
                 latency_ms=latency_ms, body=body,
-                upstream_usage=last_usage,
-                error="" if last_usage is not None else "no-usage-in-stream"))
+                upstream_usage=last_usage, error=error_note))
 
     def _passthrough(self, r: requests.Response):
         try:

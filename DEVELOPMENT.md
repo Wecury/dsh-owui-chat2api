@@ -186,7 +186,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——四个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——八个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -201,6 +201,29 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     调用被拒、spawn 失败报可读原因而不是 `exit null`。
   - `test/i18n-sync.test.js`：`panel-i18n.js` 只放 host 消息、`panel.js` 里每个
     `t('key')` 都有文案。
+  - `test/process-kill.test.js`：杀进程树的纯逻辑（pid 解析、命令行匹配、超时回退）。
+  - `test/http-guard.test.js`：同源校验的全部判定（Origin/Referer/Sec-Fetch-Site/
+    `X-Requested-With`、反代后 scheme 不一致仍放行、同 host 不同 port 拒绝），并
+    钉住 `lib/index.js` 的形态——所有 `/api/*` 必须走 `api()` 包装、三个面板资源
+    路由必须保持裸 `web.register`（`<link>`/`<script>` 带不了自定义头）。
+  - `test/routes.test.js`：真起一个 http.Server + 假 webServer 把 `lib/index.js`
+    真正 apply 起来打真实 socket——跨站 POST 改不了 control 文件、写路由全 403、
+    面板轮询与保存照常 200、非浏览器调用放行、方法错误仍是 405。
+  - `test/config-dir.test.js`：`chat2apiDir` 闸门——未确认不跑、确认后记录
+    SHA-256、脚本被换回退自带副本、改路径清空指纹、相对/UNC 路径拒绝。
+- `python -m unittest discover -s test/python -t .` —— 13 个用例，跑在真实 socket
+  上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
+  之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`
+  次）且重试耗尽才报错、上游只缺 `[DONE]` 时礼貌收尾、非法 JSON 400、
+  超限 413（只凭 `Content-Length` 就拒，不去读 8 MiB）、非法 `Content-Length`
+  400、`/api/*` 透传也不吞坏 body。
+- `python test/python/e2e_smoke.py` —— 不是单测：用你的 token 在本机另起一个端口
+  的代理，真打一次 Open WebUI 流式请求，确认线上行为与单测一致（不碰控制文件、
+  用临时 usage DB）。
+- `node scripts/check-pack.mjs` —— `npm pack` 的文件清单必须是**精确集合**：少一个
+  文件是装上就崩（缺模块），多一个文件是泄露 token/用量库。`npm run check-pack`。
+
+
 - 一键装依赖的**成功路径**（真的跑 pip / 下载 chromium）不进单测：它依赖网络与
   本机 python。验证方式是临时脚本直接调 `startDepsInstall()` 再读 `depsState`——
   失败分支可用一个假的"python"可执行文件伪造 stderr 消息（`externally-managed-environment`
