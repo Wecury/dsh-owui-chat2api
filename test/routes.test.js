@@ -163,3 +163,24 @@ test('the methods each route accepts are still enforced (405, not 403)', async (
   const r = await call(ROUTE + '/api/start', { headers: { Origin: origin } }) // GET on a POST route
   assert.equal(r.status, 405)
 })
+
+test('the confirm-dir route refuses an unconfirmable directory with a reason', async () => {
+  // Nothing configured: the panel button is not even rendered, but a direct call
+  // must fail loudly instead of silently recording an empty fingerprint.
+  const r = await call(ROUTE + '/api/confirm-dir', browserPost({}))
+  assert.equal(r.status, 200)
+  assert.equal(r.json.ok, false)
+  assert.match(r.json.message, /no chat2apiDir/)
+})
+
+test('the confirm-dir route is behind the same-origin guard', async () => {
+  const r = await call(ROUTE + '/api/confirm-dir', { method: 'POST', headers: { Origin: 'http://evil.example' } })
+  assert.equal(r.status, 403)
+})
+
+test('status reports the resolved python dir so the panel can show it', async () => {
+  const r = await call(ROUTE + '/api/status', { headers: { Origin: origin } })
+  assert.equal(r.status, 200)
+  assert.equal(r.json.chat2apiDirInfo.source, 'bundled')
+  assert.ok(r.json.bundledChat2apiDir)
+})

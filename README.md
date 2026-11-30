@@ -219,6 +219,15 @@ For manual declaration or using `chat2api.py` standalone, see
 - The usage database and the proxy config live under `~/.dsh`, outside the
   plugin directory, so they survive plugin updates.
 - The proxy listens on `127.0.0.1` only.
+- The panel's host routes (`/dsh-owui-chat2api/api/*`) are same-origin only: a
+  request from another page is refused, and a state-changing request from a
+  browser must also carry the `X-Requested-With: dsh-owui` header, which a
+  cross-site caller cannot send without passing a preflight. Non-browser callers
+  (`curl`, scripts on this machine) are unaffected.
+- A custom `chat2apiDir` only runs after you press **Confirm directory** in the
+  panel: the host records a SHA-256 of that `chat2api.py` and refuses to start if
+  the file changes afterwards. Leaving the field empty (the default) runs the copy
+  bundled with the plugin.
 
 ## Development 🛠️
 

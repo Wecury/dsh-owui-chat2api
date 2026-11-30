@@ -347,6 +347,8 @@
 .ow-panel .ow-scan-row .ow-flex { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ow-panel .ow-scan-row .ow-btn { width: 100%; }
 .ow-panel .ow-config-foot { margin-top: 15px; }
+.ow-panel .ow-confirm-row { margin: 0 0 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ow-panel .ow-confirm-row .ow-hint { margin: 0; flex: 1 1 200px; }
 
 /* ---- segmented range tabs ---- */
 .ow-panel .ow-tabs {
