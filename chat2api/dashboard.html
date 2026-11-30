@@ -26,6 +26,10 @@
   th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #eee; }
   th:first-child, td:first-child { text-align: left; }
   .empty { color: var(--muted); font-style: italic; }
+  .req { max-height: 360px; overflow-y: auto; }
+  .req table { font-size: 12px; }
+  .req td, .req th { padding: 4px 6px; }
+  .cut { color: #b45309; }
   svg { width: 100%; height: 120px; }
   a { color: var(--accent); }
 </style>
@@ -42,6 +46,11 @@
 </div>
 
 <div id="report"><span class="empty">Loading…</span></div>
+
+<section>
+  <h2>Recent requests</h2>
+  <div id="recent" class="req"><span class="empty">Loading…</span></div>
+</section>
 
 <script>
 let currentRange = "today";
@@ -60,6 +69,47 @@ async function load() {
   const r = await fetch("/v1/usage?range=" + currentRange);
   const d = await r.json();
   render(d);
+  loadRecent();
+}
+
+// The request list is a separate read (individual rows, newest first) and it is the
+// only one whose size grows with the number of calls, so it is fetched apart from the
+// aggregate: a failure here must not take the summary down with it.
+async function loadRecent() {
+  const box = document.getElementById("recent");
+  try {
+    const r = await fetch("/v1/usage?range=recent&limit=100");
+    const d = await r.json();
+    renderRecent(d);
+  } catch (e) {
+    box.innerHTML = '<span class="empty">the request list could not be read: ' +
+      String((e && e.message) || e) + '</span>';
+  }
+}
+
+function renderRecent(d) {
+  const box = document.getElementById("recent");
+  const rows = (d && d.rows) || [];
+  if (!rows.length) {
+    box.innerHTML = '<span class="empty">the proxy returned no individual requests</span>';
+    return;
+  }
+  const body = rows.map(x => {
+    // status 0 means the answer was cut mid-stream: it produced tokens, so "failed"
+    // would throw that work away and "ok" would claim it finished.
+    const cut = Number(x.status) !== 200;
+    const when = x.ts ? new Date(x.ts * 1000).toLocaleString() : "—";
+    const ttft = Number(x.ttft_ms) > 0 ? fmt(x.ttft_ms) : "—";
+    const think = Number(x.reasoning_tokens) > 0 ? fmt(x.reasoning_tokens) : "—";
+    return '<tr' + (cut ? ' class="cut"' : '') + '><td>' + when + '</td><td>' + (x.model || "—") +
+      '</td><td>' + (cut ? "interrupted" : "ok") + '</td><td>' + fmt(x.in_tokens) +
+      '</td><td>' + fmt(x.out_tokens) + '</td><td>' + fmt(x.cached_tokens) +
+      '</td><td>' + think + '</td><td>' + ttft + '</td><td>' + fmt(x.latency_ms) +
+      '</td><td>' + (x.error || "") + '</td></tr>';
+  }).join("");
+  box.innerHTML = '<table><thead><tr><th>Time</th><th>Model</th><th>Status</th><th>In</th>' +
+    '<th>Out</th><th>Cached</th><th>Thinking</th><th>First ms</th><th>Latency ms</th>' +
+    '<th>Error</th></tr></thead><tbody>' + body + '</tbody></table>';
 }
 
 function render(d) {

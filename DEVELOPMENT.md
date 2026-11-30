@@ -186,7 +186,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——十个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——十二个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -231,6 +231,17 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     开始过的调用也很快"的假象，除以 0 会渲染成 `NaN ms`；所以除数是计时样本数，
     没有样本时返回 `null`（渲染层直接不显示这张卡）。另有一条渲染层回归断言：面板
     不许自己拿 `ttft_ms / ttft_calls` 直接除。
+  - `test/requests-csv.test.js`：导出明细的那两个纯函数——`csvCell()` 的引号与双写、
+    **Excel 公式中和**（上游可控的模型名以 `=`/`+`/`-`/`@` 开头时加 `'` 前缀，否则
+    `=HYPERLINK(...)` 会在表格软件里被当成公式执行；但负数是符号不是注入，number
+    分支跳过），以及 `requestsCsv()` 的固定 13 列、`status` 写成 `ok`/`interrupted`
+    （代理用 0 表示被截断，导成 0 会被读成坏掉的 HTTP 调用、导成 200 是谎称流已
+    结束）、`ttft_ms` 为 0 时导出空格而不是 0（否则它会排成最快请求并拉低平均值）、
+    未定价行留空而不是 0、CRLF 行尾。
+  - `test/usage-route.test.js`：`/api/usage` 走完整链路（真 http.Server + 假上游）——
+    range 原样转发、未知 range 不被默认成 today、`range=recent` 的 `limit` 真的转发
+    而聚合 range 不转发、每行成本按价格表算出且未定价模型列进 `unpriced`、跨站 403、
+    上游不可达时是 `ok:false` + 原因而不是一份零填充的汇总。
 - `python -m unittest discover -s test/python -t .` —— 23 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`

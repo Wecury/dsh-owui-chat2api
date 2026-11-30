@@ -15,6 +15,7 @@
 // the unit tests pin the decisions, this pins what a user actually sees.
 const state = {
   usage: null,
+  recent: null,
   config: { baseUrl: 'https://chat.example.com', host: '127.0.0.1', port: 8000, autoStart: true, chat2apiDir: '' },
   runtimeStatus: { state: 'running' },
   diagnostics: { python: 'ok', deps: 'ok' },
@@ -30,6 +31,7 @@ try {
   const q = new URLSearchParams(location.search)
   if (q.get('rowOverrides')) state.rowOverrides = JSON.parse(q.get('rowOverrides'))
   if (q.get('usage')) state.usage = JSON.parse(q.get('usage'))
+  if (q.get('recent')) state.recent = JSON.parse(q.get('recent'))
 } catch (e) { /* ignore a malformed preset */ }
 
 const realFetch = window.fetch
@@ -38,7 +40,13 @@ window.fetch = async (url, opts) => {
   window.__calls.push(u)
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } })
   if (u.includes('/api/status')) return json({ ok: true, config: state.config, runtimeStatus: state.runtimeStatus, diagnostics: state.diagnostics, depsInstall: state.depsInstall, chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides })
-  if (u.includes('/api/usage')) return json(state.usage)
+  if (u.includes('/api/usage')) {
+    // range=recent is a different read from the aggregate ranges, exactly like the
+    // real route: a harness that answered both from one payload would hide the bug
+    // where the detail table renders the summary.
+    if (u.includes('range=recent')) return json(state.recent || { range: 'recent', rows: [] })
+    return json(state.usage)
+  }
   if (u.includes('/api/prices')) return json({ prices: {}, currency: '¥' })
   if (u.includes('/api/config')) {
     // Mimic the host: keys the settings row owns are refused and named back.
@@ -52,6 +60,14 @@ const { createPanelInstance } = await import('/lib/panel.js')
 window.__inst = createPanelInstance({ mode: 'embedded', mount: document.getElementById('mount') })
 window.__wait = (ms) => new Promise((r) => setTimeout(r, ms))
 window.__text = (sel) => { const el = document.querySelector('#mount ' + sel); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null }
+// The request fold only reads when opened, so a harness caller has to open it the way
+// a user does - clicking the summary - rather than waiting for a poll that never comes.
+window.__openDetail = () => {
+  const d = document.querySelector('#mount .ow-req')
+  if (!d) return false
+  d.open = true
+  return true
+}
 window.__ready = true
 </script>
 </body>

@@ -43,6 +43,11 @@ DeepSeek Harness (or any OpenAI-compatible client)
 - 🎯 Honest numbers: a failed usage read says *unknown* instead of showing
   0 calls, a stale read keeps its numbers but is labelled with how old they are
   and why the refresh failed, and a disabled button always says why it is disabled
+- 🧾 Per-request detail: unfold one row to read the last calls one by one (time,
+  model, tokens, first-token time, latency, cost) — nothing is fetched until you
+  unfold it — and export exactly what you see as CSV with the currency in the
+  header, `interrupted` instead of a misleading `0`, and formula-injection
+  neutralised so a hostile model name cannot execute in a spreadsheet
 - 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port` and
   `autoStart` are editable from DSH's Settings > Plugins form; a field set there
   wins over the panel, which shows it locked instead of silently discarding edits

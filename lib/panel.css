@@ -507,6 +507,57 @@
 .ow-panel .ow-price-foot .ow-hint { flex: 1 1 auto; }
 .ow-panel .ow-price-foot .ow-btn { flex: 0 0 auto; }
 
+/* ---- per-request detail ---- */
+/* Same fold-line language as the price table and the log, so the three folded
+ * blocks in the panel read as one family rather than three widgets. */
+.ow-panel .ow-req { margin-top: 14px; }
+.ow-panel .ow-req summary {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--dsw-alias-label-secondary, #9ca3af); cursor: pointer;
+  padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .25)); border-radius: var(--ow-r-sm);
+  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .03));
+  user-select: none; list-style: none;
+  transition: background .16s ease, border-color .16s ease;
+}
+.ow-panel .ow-req summary::-webkit-details-marker { display: none; }
+.ow-panel .ow-req summary:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
+.ow-panel .ow-req summary::before {
+  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 4px 0 1px;
+  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
+  transform: rotate(-45deg); transform-origin: 75% 75%;
+  transition: transform .18s ease;
+}
+.ow-panel .ow-req[open] summary::before { transform: rotate(45deg); }
+.ow-panel .ow-req summary .ow-log-sum-lbl { flex: 1 1 auto; min-width: 0; }
+.ow-panel .ow-req summary .ow-log-btn { flex: 0 0 auto; }
+.ow-panel .ow-req-body {
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .3)) 55%, transparent);
+  border-radius: var(--ow-r-sm); margin-top: 8px; padding: 8px 11px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-background-primary, #000));
+}
+.ow-panel .ow-req-list { max-height: 320px; overflow-y: auto; }
+.ow-panel .ow-req-row {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) 48px auto 62px;
+  gap: 6px; align-items: baseline; padding: 3px 2px;
+  font-size: 11px; font-variant-numeric: tabular-nums;
+  border-bottom: 1px dashed color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .2)) 60%, transparent);
+}
+.ow-panel .ow-req-row:last-child { border-bottom: none; }
+.ow-panel .ow-req-t { color: var(--dsw-alias-label-secondary, #9ca3af); }
+.ow-panel .ow-req-m { color: var(--dsw-alias-label-primary, #e5e7eb); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ow-panel .ow-req-tk { text-align: right; color: var(--dsw-alias-label-primary, #e5e7eb); }
+.ow-panel .ow-req-c { text-align: right; color: var(--dsw-alias-label-secondary, #9ca3af); }
+/* A cut stream is not a failure row: it produced tokens, so it keeps normal text
+ * weight, and only the tag says what happened. */
+.ow-panel .ow-req-cut .ow-req-m { color: var(--dsw-alias-label-secondary, #9ca3af); }
+.ow-panel .ow-req-tag:empty { display: none; }
+.ow-panel .ow-req-tag {
+  padding: 0 6px; border-radius: 999px; font-size: 9.5px; line-height: 15px; white-space: nowrap;
+  color: var(--dsw-alias-state-warn-primary, #f59e0b);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 30%, transparent);
+}
+
 /* ---- log ---- */
 .ow-panel .ow-log summary {
   display: flex; align-items: center; gap: 4px;

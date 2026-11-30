@@ -29,6 +29,9 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var panel_exports = {};
 __export(panel_exports, {
   createPanelInstance: () => createPanelInstance,
+  csvCell: () => csvCell,
+  requestsCsv: () => requestsCsv,
+  timeOf: () => timeOf,
   ttftAverage: () => ttftAverage,
   usageView: () => usageView,
   whyAction: () => whyAction
@@ -146,6 +149,15 @@ function createPanelInstance(opts) {
       whyRunning: "The proxy is already running.",
       whyNotRunning: "The proxy is not running.",
       whyNoPython: "Python was not found, so there is nothing to install into.",
+      requests: "Requests",
+      requestsHint: "Open this to read the last calls one by one - nothing is fetched until you do.",
+      requestsNone: "The proxy returned no individual calls for this read.",
+      requestsStale: "The request list could not be read ({reason}) - what is shown below is the last list that could.",
+      requestsStaleAgo: "The request list could not be read for {ago} ({reason}) - the rows below are older than that.",
+      reqOk: "ok",
+      reqCut: "interrupted",
+      exportCsv: "Download these requests as CSV",
+      exported: "Exported {0} requests as CSV.",
       start: "Start",
       stop: "Stop",
       login: "Login",
@@ -277,6 +289,15 @@ function createPanelInstance(opts) {
       whyRunning: "代理已在运行。",
       whyNotRunning: "代理未在运行。",
       whyNoPython: "没找到 Python,没有可以安装依赖的解释器。",
+      requests: "按请求明细",
+      requestsHint: "展开后才读取最近的调用明细 - 不展开不会产生这次读取。",
+      requestsNone: "代理没有返回任何单条调用记录。",
+      requestsStale: "请求明细读取失败({reason}) - 下面显示的是最后一次成功读到的内容。",
+      requestsStaleAgo: "请求明细已经 {ago} 没能读到了({reason}) - 下面这些行比这更旧。",
+      reqOk: "正常",
+      reqCut: "被截断",
+      exportCsv: "把这份明细下载为 CSV",
+      exported: "已导出 {0} 条请求为 CSV。",
       start: "启动",
       stop: "停止",
       login: "登录",
@@ -505,6 +526,17 @@ function createPanelInstance(opts) {
       return false;
     }
   })();
+  var detailOpen = (function() {
+    try {
+      return localStorage.getItem("dsh-owui-detailopen") === "1";
+    } catch (e) {
+      return false;
+    }
+  })();
+  var DETAIL_LIMIT = 50;
+  var recent = null;
+  var recentErr = "";
+  var recentAt = 0;
   var logFollow = (function() {
     try {
       if (localStorage.getItem("dsh-owui-logfollow") !== null) return localStorage.getItem("dsh-owui-logfollow") === "1";
@@ -612,10 +644,28 @@ function createPanelInstance(opts) {
       usageErr = "";
       usageAt = Date.now();
       if (!prices) loadPricesData();
+      loadRecent();
       refreshUsage();
     }).catch(function(e) {
       if (my !== loadSeq) return;
       usageErr = String(e && e.message || e || "usage endpoint unreachable");
+      refreshUsage();
+    });
+  }
+  function loadRecent() {
+    if (!detailOpen) return;
+    api("usage?range=recent&limit=" + DETAIL_LIMIT).then(function(r) {
+      if (!r || r.ok === false) {
+        recentErr = r && r.message || "request list unreachable";
+        refreshUsage();
+        return;
+      }
+      recent = Array.isArray(r.rows) ? r.rows : [];
+      recentErr = "";
+      recentAt = Date.now();
+      refreshUsage();
+    }).catch(function(e) {
+      recentErr = String(e && e.message || e || "request list unreachable");
       refreshUsage();
     });
   }
@@ -924,6 +974,66 @@ function createPanelInstance(opts) {
   function setField(k, v) {
     form = Object.assign({}, form || {}, { [k]: v });
   }
+  function renderRequestRows() {
+    if (!detailOpen) return '<p class="ow-muted">' + esc(t("requestsHint")) + "</p>";
+    if (recentErr) {
+      var why = t("requestsStale").replace("{reason}", recentErr);
+      if (recentAt > 0) why = t("requestsStaleAgo").replace("{ago}", fmtDur(Date.now() - recentAt)).replace("{reason}", recentErr);
+      if (!recent) return noteHtml(why, "warn");
+      return noteHtml(why, "warn") + requestTable(recent);
+    }
+    if (!recent) return '<p class="ow-muted">' + esc(t("loading")) + "</p>";
+    if (!recent.length) return '<p class="ow-muted">' + esc(t("requestsNone")) + "</p>";
+    return requestTable(recent);
+  }
+  function requestTable(rows) {
+    var out = '<div class="ow-req-list">';
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var ok = Number(r.status) === 200;
+      var state = ok ? t("reqOk") : t("reqCut");
+      var bits = [fmtC(r.in_tokens || 0) + " " + t("inTok"), fmtC(r.out_tokens || 0) + " " + t("outTok")];
+      if ((r.cached_tokens || 0) > 0) bits.push(fmtC(r.cached_tokens) + " " + t("cached"));
+      if ((r.reasoning_tokens || 0) > 0) bits.push(fmtC(r.reasoning_tokens) + " " + t("reasoning"));
+      if (Number(r.ttft_ms) > 0) bits.push(t("ttft") + " " + fmtDur(r.ttft_ms));
+      bits.push(fmtDur(r.latency_ms || 0));
+      if (r.estimated) bits.push(t("est"));
+      var costTxt = "";
+      if (r.costKnown && typeof r.cost === "number") costTxt = (usage && usage.currency || "¥") + " " + fmtMoney(r.cost);
+      var title = (r.model || "") + " · " + timeOf(r.ts) + " · " + bits.join(" · ");
+      if (r.error) title += " · " + r.error;
+      out += '<div class="ow-req-row' + (ok ? "" : " ow-req-cut") + '" title="' + esc(title) + '"><span class="ow-req-t">' + esc(timeOf(r.ts).slice(11)) + '</span><span class="ow-req-m">' + esc(r.model || "-") + '</span><span class="ow-req-tk">' + esc(fmtC((r.in_tokens || 0) + (r.out_tokens || 0))) + '</span><span class="ow-req-tag">' + esc(ok ? "" : state) + '</span><span class="ow-req-c">' + esc(costTxt) + "</span></div>";
+    }
+    return out + "</div>";
+  }
+  function exportCsvAction() {
+    if (!recent || !recent.length) return;
+    var text = requestsCsv(recent, {
+      currency: usage && usage.currency || "¥",
+      priceOf: function(model, row) {
+        return row && row.costKnown && typeof row.cost === "number" ? row.cost : null;
+      }
+    });
+    var name = "chat2api-requests-" + timeOf(Math.floor(Date.now() / 1e3)).replace(/[-: ]/g, "") + ".csv";
+    try {
+      var blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function() {
+        try {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        } catch (e) {
+        }
+      }, 0);
+      setBanner(t("exported").replace("{0}", recent.length), "ok");
+    } catch (e) {
+      setBanner(String(e && e.message || e), "err");
+    }
+  }
   function renderUsageRegion() {
     var ae = document.activeElement;
     if (ae && secUsage.contains(ae) && ae.tagName === "INPUT") return;
@@ -1063,6 +1173,7 @@ function createPanelInstance(opts) {
           body += '<p class="ow-muted">' + esc(t("noCalls")) + "</p>";
         }
       }
+      body += '<details class="ow-req"' + (detailOpen ? " open" : "") + '><summary class="ow-req-sum"><span class="ow-log-sum-lbl">' + esc(t("requests")) + (recent ? " · " + recent.length : "") + "</span>" + (recent && recent.length ? '<button type="button" class="ow-log-btn" data-req-csv="1" title="' + esc(t("exportCsv")) + '">' + ic("download") + "</button>" : "") + '</summary><div class="ow-req-body">' + renderRequestRows() + "</div></details>";
     }
     var tabs = "";
     var ranges = ["today", "yesterday", "month", "cumulative"];
@@ -1102,6 +1213,22 @@ function createPanelInstance(opts) {
         localStorage.setItem("dsh-owui-priceopen", priceOpen ? "1" : "0");
       } catch (e) {
       }
+    });
+    var re = secUsage.querySelector(".ow-req");
+    if (re) re.addEventListener("toggle", function() {
+      if (detailOpen === re.open) return;
+      detailOpen = re.open;
+      try {
+        localStorage.setItem("dsh-owui-detailopen", detailOpen ? "1" : "0");
+      } catch (e) {
+      }
+      if (detailOpen && !recent && !recentErr) loadRecent();
+      else refreshUsage();
+    });
+    var cb = secUsage.querySelector('[data-req-csv="1"]');
+    if (cb) cb.addEventListener("click", function(ev) {
+      ev.preventDefault();
+      exportCsvAction();
     });
   }
   function refreshUsage() {
@@ -1388,6 +1515,64 @@ function whyAction(action, facts, say) {
   if (action === "start" && f.running) return t("whyRunning");
   if (action === "stop" && !f.running) return t("whyNotRunning");
   return "";
+}
+function csvCell(value) {
+  if (value === null || value === void 0) return "";
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
+  let s = String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function requestsCsv(rows, opts) {
+  const o = opts || {};
+  const priceOf = typeof o.priceOf === "function" ? o.priceOf : () => null;
+  const costHead = o.currency ? "cost (" + String(o.currency).replace(/"/g, "") + ")" : "cost";
+  const head = [
+    "time",
+    "model",
+    "status",
+    "stream",
+    "in_tokens",
+    "out_tokens",
+    "cached_tokens",
+    "reasoning_tokens",
+    "ttft_ms",
+    "latency_ms",
+    costHead,
+    "estimated",
+    "error"
+  ];
+  const lines = [head.join(",")];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const r = row || {};
+    const cost = priceOf(r.model, r);
+    lines.push([
+      csvCell(timeOf(r.ts)),
+      csvCell(r.model || ""),
+      csvCell(Number(r.status) === 200 ? "ok" : "interrupted"),
+      csvCell(r.is_stream ? "stream" : "json"),
+      csvCell(Number(r.in_tokens) || 0),
+      csvCell(Number(r.out_tokens) || 0),
+      csvCell(Number(r.cached_tokens) || 0),
+      csvCell(Number(r.reasoning_tokens) || 0),
+      // An unmeasured first-token time is empty, never 0: 0 would sort as the
+      // fastest request in the file and average down every column built on it.
+      csvCell(Number(r.ttft_ms) > 0 ? Number(r.ttft_ms) : ""),
+      csvCell(Number(r.latency_ms) || 0),
+      csvCell(cost === null || cost === void 0 ? "" : Number(cost)),
+      csvCell(r.estimated ? "yes" : ""),
+      csvCell(r.error || "")
+    ].join(","));
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+function timeOf(ts) {
+  const n = Number(ts);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const d = new Date(n * 1e3);
+  const p = (v) => String(v).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
 }
 var init_panel = __esm({
   "lib/panel.js"() {
