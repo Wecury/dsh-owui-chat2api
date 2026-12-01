@@ -37,6 +37,13 @@
 <body>
 <h1>chat2api · usage dashboard</h1>
 <div class="sub" id="sub">Loading…</div>
+<div class="sub" id="standalone-note" style="border-left:3px solid var(--accent);padding:6px 10px;margin-bottom:16px">
+  This page exists for running <code>chat2api.py</code> on its own, without DSH. Inside
+  DSH, the console dock tab (or the <strong>OWUI</strong> pill in the web UI) is the
+  same engine with more: prices and cost, the daily trend with gaps, per-request CSV
+  export, the model page and the connect guide. Nothing here writes anything — it is a
+  read-only view of the usage database.
+</div>
 
 <div class="tabs">
   <button data-r="today" class="active">Today</button>
@@ -65,9 +72,23 @@ tabs.forEach(b => b.onclick = () => {
 function fmt(n) { return (n||0).toLocaleString(); }
 
 async function load() {
-  document.getElementById("sub").textContent = "range: " + currentRange + " · loading…";
-  const r = await fetch("/v1/usage?range=" + currentRange);
-  const d = await r.json();
+  const sub = document.getElementById("sub");
+  sub.textContent = "range: " + currentRange + " · loading…";
+  let d;
+  try {
+    const r = await fetch("/v1/usage?range=" + currentRange);
+    d = await r.json();
+  } catch (e) {
+    // The proxy being down is the ordinary case here: this page is served BY the
+    // proxy, so once it stops answering there is nothing left to show. Saying so is
+    // the only honest option - leaving "loading…" on screen forever claims a read is
+    // still in flight when it already failed.
+    sub.textContent = "range: " + currentRange;
+    document.getElementById("report").innerHTML =
+      '<div class="empty">the proxy could not be read: ' + String((e && e.message) || e) +
+      ' - the numbers below would be from an older read, so nothing is shown</div>';
+    return;
+  }
   render(d);
   loadRecent();
 }
@@ -155,17 +176,47 @@ function render(d) {
   const caveat = cacheKnown ? "" :
     `<div class="sub">* The upstream chain does not report cache hits, so cache tokens are not counted.</div>`;
 
-  const maxDay = Math.max(1, ...(d.daily||[]).map(x => (x.in_tokens||0)+(x.out_tokens||0)));
-  const bars = (d.daily||[]).map((x,i) => {
-    const total = (x.in_tokens||0) + (x.out_tokens||0);
-    const h = Math.round(total / maxDay * 88);
-    const x0 = 30 + i * Math.min(40, Math.max(8, 800/Math.max(1,d.daily.length) - 4));
-    const color = x.out_tokens > x.in_tokens ? "#e86" : "#4f7cff";
-    return `<rect x="${x0}" y="${100-h}" width="${Math.min(36, Math.max(6, 800/Math.max(1,d.daily.length) - 8))}" height="${h}" fill="${color}"><title>${x.day}: in ${fmt(x.in_tokens)} / out ${fmt(x.out_tokens)} / cached ${fmt(x.cached_tokens)}</title></rect>`;
-  }).join("");
-  const chart = d.daily && d.daily.length
-    ? `<svg viewBox="0 0 900 110" preserveAspectRatio="xMinYMid meet">${bars}</svg>`
-    : `<div class="empty">no data in this range</div>`;
+  // The daily series only carries days that recorded something, so drawing one bar
+  // per array entry would close every gap and make "nothing was recorded" look like
+  // continuous traffic. Build the real day range and leave holes where holes are.
+  const days = (d.daily || []).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(String(x.day || "")));
+  const byDay = new Map(days.map(x => [x.day, x]));
+  let chart;
+  if (!days.length) {
+    chart = `<div class="empty">no data in this range</div>`;
+  } else {
+    const dayMs = (k) => Date.UTC(+k.slice(0,4), +k.slice(5,7) - 1, +k.slice(8,10));
+    const start = dayMs(days[0].day), end = dayMs(days[days.length-1].day);
+    const span = Math.round((end - start) / 86400000) + 1;
+    const maxDay = Math.max(1, ...days.map(x => (x.in_tokens||0)+(x.out_tokens||0)));
+    const slot = Math.min(40, Math.max(8, 800 / Math.max(1, span) - 4));
+    const width = Math.min(36, Math.max(6, slot - 4));
+    let bars = "", gaps = 0;
+    for (let i = 0; i < span; i++) {
+      const key = new Date(start + i * 86400000).toISOString().slice(0, 10);
+      const x0 = 30 + i * slot;
+      const x = byDay.get(key);
+      if (!x) {
+        gaps++;
+        // A hatched slot, not a zero-height bar: the two are different facts.
+        bars += `<rect x="${x0}" y="0" width="${width}" height="88" fill="url(#gap)">` +
+          `<title>${key}: nothing recorded</title></rect>`;
+        continue;
+      }
+      const total = (x.in_tokens||0) + (x.out_tokens||0);
+      const h = Math.max(1, Math.round(total / maxDay * 88));
+      const color = x.out_tokens > x.in_tokens ? "#e86" : "#4f7cff";
+      bars += `<rect x="${x0}" y="${88-h}" width="${width}" height="${h}" fill="${color}">` +
+        `<title>${key}: in ${fmt(x.in_tokens)} / out ${fmt(x.out_tokens)} / cached ${fmt(x.cached_tokens)}</title></rect>`;
+    }
+    const note = gaps
+      ? `<div class="sub">${gaps} of ${span} days in this window recorded nothing at all - drawn as hatched gaps, not as zero traffic.</div>`
+      : "";
+    chart = `<svg viewBox="0 0 900 110" preserveAspectRatio="xMinYMid meet">` +
+      `<defs><pattern id="gap" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">` +
+      `<line x1="0" y1="0" x2="0" y2="5" stroke="#999" stroke-width="2" opacity="0.45"/></pattern></defs>` +
+      `${bars}</svg>${note}`;
+  }
 
   const rows = (d.per_model||[]).map(m => {
     // Per model, same rule: average only over that model's measured samples.
