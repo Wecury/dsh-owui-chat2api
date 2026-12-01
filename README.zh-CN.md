@@ -250,9 +250,10 @@ Qwen3.8-27B 接受 xhigh 却拒绝 high，声明了后端不认的档位，一�
 - 代理默认只监听 `127.0.0.1`。
 - 代理本身也只接受同源请求：带着别的站点 `Origin` 或 `Sec-Fetch-Site: cross-site`
   的请求在做任何事之前就被 403；`Access-Control-Allow-Origin` 回显你自己的
-  origin 而不是 `*`，所以别的网页读不到你的用量记录，也花不掉你的配额。写操作还
-  必须带 `X-Requested-With: chat2api`，跨站的表单提交加不了这个头。本机的
-  `curl`、脚本和插件自己不受影响。
+  origin 而不是 `*`，所以别的网页读不到你的用量记录，也花不掉你的配额。带浏览器
+  来源（`Origin`/`Referer`/`Sec-Fetch-*`）的写请求还必须带
+  `X-Requested-With: chat2api`，跨站的表单提交加不了这个头；不带浏览器头的请求
+  （`curl`、脚本、插件自己）不需要标记，普通 OpenAI 兼容客户端照常可用。
 - 是否绑定到回环之外由你决定，来源检查不覆盖那种情况。在面板里设一个「入站密钥」
   （或自己跑 `chat2api.py` 时传 `--api-key`），之后每个请求都必须带
   `Authorization: Bearer <密钥>`，插件会自动带上。绑到回环之外又没设密钥时，代理

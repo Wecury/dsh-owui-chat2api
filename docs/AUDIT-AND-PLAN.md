@@ -213,6 +213,15 @@ POST http://127.0.0.1:57685/dsh-owui-chat2api/api/config
 记录并用掉配额。现在来源、密钥、写标记三道判定在 `chat2api/owui_guard.py` 里，见
 DEVELOPMENT.md 的「代理自己的入站门禁」一节。**配额仍未做**（单 key 限额不在本轮范围）。
 
+**P3 回归（2026-12-02 修复）**：最初版本的写标记对**所有**非 GET 请求生效，连不带任何
+浏览器头的 DSH provider 也被要求带 `X-Requested-With: chat2api`，每个
+`POST /v1/chat/completions` 都被 403（`writes require X-Requested-With: chat2api`），
+上层把它显示成"API 密钥无效"。修法是把标记条件收窄为"带浏览器来源
+（`Origin`/`Referer`/`Sec-Fetch-*`）的写请求"：跨站表单必带 `Origin`，来源门禁照样拦；
+而 README 承诺可用的 `curl`/脚本/插件本来就没有这些头，浏览器专属头对它们没有额外防护。
+回归测试见 `test/python/test_guard.py`（浏览器来源拒绝/放行、Referer 单独出现、
+非浏览器无需标记）与 `test/python/test_proxy_http.py`（真实 HTTP 下的普通客户端 POST）。
+
 ---
 
 ## 七、建议的下一步

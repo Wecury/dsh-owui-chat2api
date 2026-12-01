@@ -285,9 +285,10 @@ For manual declaration or using `chat2api.py` standalone, see
 - The proxy is same-origin only as well: a request carrying another site's `Origin`
   or `Sec-Fetch-Site: cross-site` gets a 403 before any work is done, and
   `Access-Control-Allow-Origin` echoes your own origin instead of `*`, so another
-  page cannot read your usage history or spend your quota. Writes additionally
-  require `X-Requested-With: chat2api`, which a cross-site form post cannot set.
-  Non-browser callers (`curl`, scripts, the plugin itself) are unaffected.
+  page cannot read your usage history or spend your quota. A write that carries
+  browser provenance also requires `X-Requested-With: chat2api`, which a cross-site
+  form post cannot set; requests without browser headers (`curl`, scripts, the
+  plugin itself) need no marker, so ordinary OpenAI-compatible clients keep working.
 - Binding the proxy beyond loopback is your call, and the origin check does not
   cover it. Set an **Inbound key** in the panel (or pass `--api-key` when running
   `chat2api.py` yourself): every request must then carry

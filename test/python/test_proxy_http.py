@@ -130,10 +130,11 @@ def stop_server(server):
 def raw_request(port, method, path, body=b"", headers=None, read_headers_only=False):
     """Send a request over a bare socket and return (status, headers, body).
 
-    Writes carry `X-Requested-With: chat2api` by default because the proxy now
-    requires it: a browser cannot add a custom header to a cross-origin "simple"
-    request, so requiring one is what stops a hostile page from posting here. Tests
-    that exercise the refusal itself pass `headers` with the marker removed.
+    Writes carry `X-Requested-With: chat2api` by default. The gate only demands it
+    from browser-shaped requests (those carrying Origin/Referer/Sec-Fetch-*), but
+    sending it always keeps a test that adds an Origin from tripping the marker rule
+    by accident. Tests that exercise the refusal pass `headers` with the marker
+    removed.
     """
     head = [f"{method} {path} HTTP/1.1", f"Host: 127.0.0.1:{port}"]
     sent = dict(headers or {})

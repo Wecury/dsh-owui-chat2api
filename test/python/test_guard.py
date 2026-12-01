@@ -110,17 +110,38 @@ class WriteMarkerTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(code, 200)
 
-    def test_a_post_without_the_marker_is_refused(self):
-        ok, code, reason = G.check_request("POST", "/v1/chat/completions", {},
-                                          own_hosts=OWN)
+    def test_a_browser_post_without_the_marker_is_refused(self):
+        # Origin is what a page always sends on a write; the marker is the second
+        # door that a cross-origin "simple" request cannot open.
+        ok, code, reason = G.check_request("POST", "/v1/chat/completions",
+                                           {"Origin": "http://127.0.0.1:8000"},
+                                           own_hosts=OWN)
         self.assertFalse(ok)
         self.assertEqual(code, 403)
         self.assertIn("X-Requested-With", reason)
 
-    def test_a_post_with_the_marker_is_allowed(self):
+    def test_a_browser_post_with_the_marker_is_allowed(self):
         ok, _, _ = G.check_request("POST", "/v1/chat/completions",
-                                   {"X-Requested-With": "chat2api"}, own_hosts=OWN)
+                                   {"Origin": "http://127.0.0.1:8000",
+                                    "X-Requested-With": "chat2api"}, own_hosts=OWN)
         self.assertTrue(ok)
+
+    def test_a_referer_alone_marks_the_request_as_a_browser(self):
+        ok, code, _ = G.check_request("POST", "/v1/chat/completions",
+                                      {"Referer": "http://127.0.0.1:8000/dashboard"},
+                                      own_hosts=OWN)
+        self.assertFalse(ok)
+        self.assertEqual(code, 403)
+
+    def test_a_non_browser_post_needs_no_marker(self):
+        # curl, the DSH plugin's server-side calls and ordinary OpenAI-compatible
+        # clients look like this. They are the documented callers, no page can make
+        # one send a write on its behalf, and requiring a browser-only header of
+        # them would break every real client for no gain.
+        ok, code, _ = G.check_request("POST", "/v1/chat/completions", {},
+                                      own_hosts=OWN)
+        self.assertTrue(ok)
+        self.assertEqual(code, 200)
 
     def test_origin_is_checked_before_the_key(self):
         # Answering "wrong key" to a request that should never have arrived would tell
@@ -208,12 +229,23 @@ class LiveGateTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertEqual(self.proxy.calls, [])
 
-    def test_a_post_without_the_marker_is_refused(self):
+    def test_a_browser_post_without_the_marker_is_refused(self):
         status, _, _ = raw_request(self.port, "POST", "/v1/chat/completions",
                                    body=b'{"messages":[]}',
-                                   headers={"X-Requested-With": ""})
+                                   headers={"Origin": f"http://127.0.0.1:{self.port}",
+                                            "X-Requested-With": ""})
         self.assertEqual(status, 403)
         self.assertEqual(self.proxy.calls, [])
+
+    def test_a_plain_client_post_is_served(self):
+        # The DSH provider's shape: Authorization only, no browser headers. It must
+        # get past the gate or every chat turn dies there; FakeProxy has no canned
+        # reply, so what is asserted is that the request reached it.
+        status, _, _ = raw_request(self.port, "POST", "/v1/chat/completions",
+                                   body=b'{"model":"fake-model",'
+                                        b'"messages":[{"role":"user","content":"hi"}]}')
+        self.assertNotEqual(status, 403)
+        self.assertEqual(len(self.proxy.calls), 1)
 
     def test_a_same_origin_page_is_still_served(self):
         status, headers, _ = raw_request(

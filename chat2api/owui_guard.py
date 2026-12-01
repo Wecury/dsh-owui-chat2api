@@ -21,6 +21,14 @@ Two independent gates, because they answer different questions:
     independent: refusing cross-site calls does not help if the port is reachable
     from the LAN.
 
+On top of those, a write that carries browser provenance (Origin, Referer or a
+`Sec-Fetch-*` header) must also present `X-Requested-With: chat2api`. That closes the
+drive-by form post, because a browser cannot add a custom header without a CORS
+preflight this proxy will not grant. It is scoped to browser-shaped requests on
+purpose: a request with none of those headers came from a script, a CLI, an API
+client or the plugin's own server-side calls, and none of them can be tricked into
+carrying a user's credentials.
+
 Both are pure functions of a small request view, so the tests drive them directly
 and no socket is needed to prove a rule.
 """
@@ -169,6 +177,20 @@ def check_auth(headers, api_key: str) -> tuple[bool, str]:
     return True, ""
 
 
+def from_a_browser(headers) -> bool:
+    """True when the request carries browser provenance.
+
+    A browser adds at least one of Origin, Referer or Sec-Fetch-* to a request it
+    initiates; a script, a CLI or a server-side HTTP client adds none unless the
+    caller asked for it. This is the same evidence `check_origin` reads, reused so
+    the two rules cannot drift.
+    """
+    for name in ("Origin", "Referer", "Sec-Fetch-Site", "Sec-Fetch-Mode"):
+        if _first(headers.get(name)).strip():
+            return True
+    return False
+
+
 def check_request(method: str, path: str, headers, *, own_hosts, api_key: str = "") -> tuple[bool, int, str]:
     """The whole gate. Returns (allowed, status_if_refused, reason).
 
@@ -183,10 +205,14 @@ def check_request(method: str, path: str, headers, *, own_hosts, api_key: str = 
     if not ok:
         return False, 401, reason
 
-    if method.upper() not in SAFE_METHODS:
+    if method.upper() not in SAFE_METHODS and from_a_browser(headers):
         # A browser cannot add a custom header to a cross-origin "simple" request
         # without a preflight, and this proxy grants no preflight to foreign
-        # origins. So requiring it on writes closes the drive-by form post.
+        # origins. So requiring the marker of browser-originated writes closes the
+        # drive-by form post. Requests without browser provenance are the
+        # documented API clients (curl, scripts, the plugin): they can set any
+        # header they like, so the marker would keep them out without adding
+        # protection, and no page can make them send a write on its behalf.
         marker = _first(headers.get("X-Requested-With")).strip()
         if marker != REQUESTED_WITH:
             return False, 403, f"writes require X-Requested-With: {REQUESTED_WITH}"
