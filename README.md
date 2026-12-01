@@ -51,7 +51,10 @@ DeepSeek Harness (or any OpenAI-compatible client)
 - 📈 Daily trend: tokens per day for the selected range, drawn from the proxy's
   own `daily` series — a day with no recorded calls is a hatched gap, never a
   zero-height bar, because "nothing was recorded" and "no traffic" are different
-  facts; one day alone is not a curve and says so instead of drawing a point
+  facts; one day alone is not a curve and says so instead of drawing a point.
+  The series is served from a daily rollup that is derived from the call table and
+  rebuilt from it whenever the two can disagree, so the chart stays instant at
+  tens of thousands of calls without ever becoming a second source of truth
 - 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port` and
   `autoStart` are editable from DSH's Settings > Plugins form; a field set there
   wins over the panel, which shows it locked instead of silently discarding edits

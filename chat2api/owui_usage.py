@@ -86,6 +86,28 @@ CREATE TABLE IF NOT EXISTS usage (
 );
 CREATE INDEX IF NOT EXISTS usage_ts_idx   ON usage(ts);
 CREATE INDEX IF NOT EXISTS usage_model_idx ON usage(model);
+-- Per-day rollup. `usage` is one row per call, so a chart of daily totals used to
+-- group 31k rows on every poll (~66 ms here). This table holds one row per day and
+-- answers the same question in under 1 ms.
+--
+-- It is a CACHE, not a second source of truth: `usage` stays authoritative, and
+-- _daily_sync() rebuilds this from it whenever the two disagree (a proxy too old to
+-- write rollups ran, a crash landed between the row and its rollup, retention
+-- deleted rows). Being derivable is what makes it safe to drop and rebuild.
+CREATE TABLE IF NOT EXISTS usage_daily (
+    day        TEXT    PRIMARY KEY,          -- local calendar day, YYYY-MM-DD
+    calls      INTEGER NOT NULL DEFAULT 0,
+    in_tokens  INTEGER NOT NULL DEFAULT 0,
+    out_tokens INTEGER NOT NULL DEFAULT 0,
+    cached_tokens INTEGER NOT NULL DEFAULT 0,
+    ttft_ms    INTEGER NOT NULL DEFAULT 0,
+    ttft_calls INTEGER NOT NULL DEFAULT 0,
+    reasoning_tokens INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS usage_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS effort_probe (
     model   TEXT PRIMARY KEY,
     support INTEGER NOT NULL,          -- 1 = backend took at least one level, 0 = rejected every one
@@ -152,6 +174,128 @@ _usage_init()
 _USAGE_INSERT_COUNT = 0  # rows written so far; retention pruning stays occasional
 
 
+# ------------------------------------------------------- daily rollup (usage_daily)
+# The chart needs one number per day. `usage` has one row per CALL, so grouping it
+# costs a full scan (~66 ms at 31k rows) on every poll; the rollup answers the same
+# question in under a millisecond. It is maintained incrementally on insert and
+# rebuilt from `usage` whenever the two can disagree - see _daily_sync().
+
+_DAILY_COLS = ("calls", "in_tokens", "out_tokens", "cached_tokens",
+               "ttft_ms", "ttft_calls", "reasoning_tokens")
+
+
+def _day_of(ts: float) -> str:
+    """Local calendar day of a unix timestamp. Local, not UTC: the panel's ranges
+    (today / yesterday / month) are local days, and a chart that bucketed by UTC
+    would show a day that does not match the card above it."""
+    return time.strftime("%Y-%m-%d", time.localtime(float(ts)))
+
+
+def _tz_of(ts: float) -> str:
+    return time.strftime("%z", time.localtime(float(ts)))
+
+
+def _daily_meta_get(conn, key: str) -> str:
+    row = conn.execute("SELECT value FROM usage_meta WHERE key = ?", (key,)).fetchone()
+    return str(row["value"]) if row is not None else ""
+
+
+def _daily_meta_set(conn, key: str, value: str):
+    conn.execute(
+        "INSERT INTO usage_meta (key, value) VALUES (?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (key, str(value)),
+    )
+
+
+def _daily_rebuild(conn):
+    """Recompute every rollup row from `usage`, then record the state it was built
+    from. Called on first run and whenever the two disagree."""
+    conn.execute("DELETE FROM usage_daily")
+    conn.execute(
+        "INSERT INTO usage_daily (day, calls, in_tokens, out_tokens, cached_tokens, "
+        "  ttft_ms, ttft_calls, reasoning_tokens) "
+        "SELECT date(ts,'unixepoch','localtime') AS day, COUNT(*), "
+        "  COALESCE(SUM(in_tokens),0), COALESCE(SUM(out_tokens),0), "
+        "  COALESCE(SUM(cached_tokens),0), COALESCE(SUM(ttft_ms),0), "
+        "  COALESCE(SUM(ttft_ms > 0),0), COALESCE(SUM(reasoning_tokens),0) "
+        "FROM usage GROUP BY day"
+    )
+    rows = conn.execute("SELECT COUNT(*) AS n FROM usage").fetchone()["n"]
+    _daily_meta_set(conn, "usage_rows", str(rows))
+    _daily_meta_set(conn, "tz", time.strftime("%z"))
+
+
+def _daily_sync(conn):
+    """Bring the rollup in line with `usage` if anything could have drifted.
+
+    Three things can: a proxy version that predates the rollup wrote rows, a crash
+    landed between a row and its rollup, retention deleted old rows, or the machine
+    changed timezone (which moves which local day every stored timestamp belongs to).
+    All four are detected by comparing the recorded row count and zone offset with the
+    live ones, and all four are fixed the same way - rebuild, because the rollup is
+    derived data and `usage` is the truth."""
+    rows = conn.execute("SELECT COUNT(*) AS n FROM usage").fetchone()["n"]
+    if (_daily_meta_get(conn, "usage_rows") == str(rows)
+            and _daily_meta_get(conn, "tz") == time.strftime("%z")):
+        return
+    _daily_rebuild(conn)
+    # Commit: this connection is a read path, so without an explicit commit the rebuild
+    # is rolled back when the connection closes - and every subsequent read rebuilds
+    # again, turning the cache into a full scan per poll (measured: 31 ms instead of
+    # 0.8 ms, and an empty rollup for anyone else looking at the file).
+    conn.commit()
+
+
+def _daily_add(conn, row: dict):
+    """Fold one freshly written call into its day. Same connection as the INSERT so
+    the row and its rollup land in one transaction."""
+    day = _day_of(row["ts"])
+    conn.execute(
+        "INSERT INTO usage_daily (day, calls, in_tokens, out_tokens, cached_tokens, "
+        "  ttft_ms, ttft_calls, reasoning_tokens) VALUES (?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(day) DO UPDATE SET "
+        "  calls = calls + excluded.calls, "
+        "  in_tokens = in_tokens + excluded.in_tokens, "
+        "  out_tokens = out_tokens + excluded.out_tokens, "
+        "  cached_tokens = cached_tokens + excluded.cached_tokens, "
+        "  ttft_ms = ttft_ms + excluded.ttft_ms, "
+        "  ttft_calls = ttft_calls + excluded.ttft_calls, "
+        "  reasoning_tokens = reasoning_tokens + excluded.reasoning_tokens",
+        (
+            day, 1,
+            int(row.get("in_tokens") or 0),
+            int(row.get("out_tokens") or 0),
+            int(row.get("cached_tokens") or 0),
+            int(row.get("ttft_ms") or 0),
+            1 if int(row.get("ttft_ms") or 0) > 0 else 0,
+            int(row.get("reasoning_tokens") or 0),
+        ),
+    )
+    _daily_meta_set(conn, "usage_rows", str(_daily_meta_int(conn, "usage_rows") + 1))
+
+
+def _daily_meta_int(conn, key: str) -> int:
+    try:
+        return int(_daily_meta_get(conn, key) or 0)
+    except Exception:
+        return 0
+
+
+def _daily_rows(conn, since_day: str = "") -> list[dict]:
+    """The rollup as a list, oldest first. `since_day` is an inclusive YYYY-MM-DD."""
+    _daily_sync(conn)
+    if since_day:
+        rows = conn.execute(
+            "SELECT day, " + ", ".join(_DAILY_COLS) + " FROM usage_daily "
+            "WHERE day >= ? ORDER BY day", (since_day,)).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT day, " + ", ".join(_DAILY_COLS) + " FROM usage_daily ORDER BY day"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def usage_insert(row: dict):
     global _USAGE_INSERT_COUNT
     _USAGE_INSERT_COUNT += 1
@@ -180,12 +324,18 @@ def usage_insert(row: dict):
                 1 if row.get("reasoning_reported") else 0,
             ),
         )
+        # Fold this call into its day on the SAME connection, so the row and its
+        # rollup commit together: a crash can then only lose both, never leave a
+        # rollup that disagrees with the rows it claims to summarise.
+        _daily_add(conn, row)
         # Bounded history: occasionally drop rows older than the retention
         # window (env DSH_OWUI_USAGE_RETENTION_DAYS, default 365) so the table
         # cannot grow without bound. Runs every 100 inserts, not per row.
         if _USAGE_INSERT_COUNT % 100 == 0:
             days = int(os.environ.get("DSH_OWUI_USAGE_RETENTION_DAYS", "365"))
             conn.execute("DELETE FROM usage WHERE ts < ?", (time.time() - days * 86400,))
+            # Pruning changed the row count, so the rollup now overstates history.
+            # _daily_sync() notices on the next read and rebuilds; nothing to do here.
         conn.commit()
     finally:
         conn.close()
@@ -328,19 +478,26 @@ def usage_query(range_kind: str = "today", limit: int = 0) -> dict:
             params,
         ).fetchall()
 
-        # Daily series (local date -> per-day totals) for charts.
-        daily = conn.execute(
-            "SELECT date(ts, 'unixepoch', 'localtime') AS day, "
-            "  COUNT(*)                       AS calls, "
-            "  COALESCE(SUM(in_tokens),0)     AS in_tokens, "
-            "  COALESCE(SUM(out_tokens),0)    AS out_tokens, "
-            "  COALESCE(SUM(cached_tokens),0) AS cached_tokens, "
-            "  COALESCE(SUM(ttft_ms),0)       AS ttft_ms, "
-            "  COALESCE(SUM(ttft_ms > 0),0)   AS ttft_calls, "
-            "  COALESCE(SUM(reasoning_tokens),0)    AS reasoning_tokens "
-            f"FROM usage {where} GROUP BY day ORDER BY day",
-            params,
-        ).fetchall()
+        # Daily series (local date -> per-day totals) for charts, read from the
+        # rollup rather than grouped from `usage` on every poll. For the aggregate
+        # ranges the window is pushed down as a day comparison, so the query touches
+        # one index instead of scanning the call table.
+        since_day = ""
+        if range_kind == "today":
+            since_day = _day_of(midnight)
+        elif range_kind == "yesterday":
+            since_day = _day_of(midnight - 86400)
+        elif range_kind == "month":
+            since_day = _day_of(time.mktime(
+                time.struct_time(
+                    (today_local.tm_year, today_local.tm_mon, 1, 0, 0, 0, 0, 0, -1)
+                )
+            ))
+        daily = _daily_rows(conn, since_day)
+        if range_kind == "yesterday":
+            # A day comparison cannot express "and before today", so trim the newer
+            # day the rollup read brought in.
+            daily = [d for d in daily if d["day"] < _day_of(midnight)]
 
         return {
             "range": range_kind,

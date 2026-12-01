@@ -82,6 +82,31 @@ DSH 0.2 起插件由 **plugin manager** 安装：它把仓库**链接**进 profi
 - 价格表：`<DSH_HOME>/dsh-owui-chat2api-prices.json`——每模型
   `{input, cached, output}` 单价（每百万 tokens）+ 货币符号，面板可直接编辑。
 
+## 用量库里的两张表（`usage` 与 `usage_daily`）
+
+`usage` 一次调用一行，是**唯一真相源**。`usage_daily` 是它按本地日期做的日聚合，
+存在的唯一理由是速度：趋势图每次轮询都要问"每天多少 token"，而对 `usage` 做
+`GROUP BY date(ts,'unixepoch','localtime')` 在 3.1 万行时要 45–73 ms，日聚合表读
+全部 69 天只要 1–7 ms。给 `usage` 加 `day` 列 + 索引救不了：无 `WHERE` 的全天分组
+仍然要扫（48 ms），而 `CREATE INDEX ... ON usage(date(ts,...))` 会被 sqlite 直接拒绝
+（`non-deterministic use of date() in an index`）——别试。
+
+因为它是**可推导**的，所以它永远是缓存而不是第二真相源：
+
+- 插入时 `_daily_add()` 在**同一个连接**里 upsert 当天那一行，所以调用行与聚合行
+  一起提交，崩溃只可能两者都丢。
+- 读取时 `_daily_sync()` 比较记录的 `usage_meta.usage_rows` / `tz` 与实时值，
+  不一致就 `_daily_rebuild()` 从 `usage` 全量重算。四种漂移都由这一个检查覆盖：
+  老版本代理写过行、崩溃卡在行与聚合之间、retention 删了旧行、机器换了时区
+  （时区一换，每个历史时间戳属于哪一天全变了）。
+- **重建后必须 `conn.commit()`**：读路径的连接关闭时会回滚，不提交就等于每次读都
+  重建一遍（实测 31 ms 而不是 0.8 ms，而且别人看文件时聚合表是空的）。
+- 分区用**本地日**，因为面板的今天/昨天/本月都是本地日；按 UTC 分桶会画出与上方
+  卡片对不上的一天。
+
+想验证它对不对：`test/python/test_daily_rollup.py` 把上面四种漂移逐个造出来，断言
+聚合表最终与 `usage` 完全一致。
+
 ## settings.yaml 与新版 DSH（重要）
 
 `lib/settings-patch.js` 写的是 `<DSH_HOME>/settings.yaml`，但 **DSH 0.2 起不再
@@ -249,7 +274,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     状态（`zero`）、窗口按最近 `maxBars` 天截断且截掉的是老的那一端、乱序输入会排序、
     坏日期行被丢掉而不是让图表崩掉。还有一条渲染层回归断言：画图必须经过
     `trendSeries()` 且必须输出 `ow-trend-gap`，不许自己把 `daily` 直接映射成柱子。
-- `python -m unittest discover -s test/python -t .` —— 42 个用例，跑在真实 socket
+- `python -m unittest discover -s test/python -t .` —— 52 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`
   次）且重试耗尽才报错、上游只缺 `[DONE]` 时礼貌收尾、非法 JSON 400、
@@ -262,6 +287,12 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     一行，再导入模块，断言 `ttft_ms`/`reasoning_tokens`/`reasoning_reported` 三列被
     补上、老行读出来是"未计时"（0）而不是"计时为 0"、聚合里 `ttft_calls` 只数真正
     计时的样本（老行的 0 不参与平均）、重复导入幂等。
+  - `test/python/test_daily_rollup.py`：日聚合表 `usage_daily`——它是 `usage` 的
+    缓存，所以每条用例都在验证"它不可能悄悄与真相源不一致"：首次运行为空、一次
+    插入落在它自己的本地日、同一天五次插入累加成一行（`ttft_calls` 只数真计时的
+    那一次）、不同天分行、**老代理只写 `usage` 不写聚合表会被发现并重建**、
+    **删行会被发现并重建**、**时区变化会重新分桶**、**retention 剪枝后不留下
+    陈旧日**、range 窗口真的下推到 `WHERE day >= ?`、yesterday 排除今天。
   - `test/python/test_protocols.py`：`/v1/messages` 与 `/v1/responses` 两个入口——
     **同一套诚实规则换一种方言也必须成立**：完整回答在 Anthropic 侧只开一个 text
     block 并关一次、最后是 `message_stop`；断流是 `error` 事件且**没有**
