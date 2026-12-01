@@ -67,6 +67,13 @@ DeepSeek Harness (or any OpenAI-compatible client)
 - 🗄️ Bounded history: `retentionDays` (default 365, `0` keeps everything) is applied
   when the proxy starts, so old calls are pruned on a schedule instead of the usage
   database growing forever — and saving the field never deletes anything by itself
+- 🧭 Connect page: the base URL, the endpoint list and the ready-to-paste `curl` and
+  DSH-provider snippets are generated from the config this process is actually
+  running with, so they are never a stale `127.0.0.1:8000`; the snippets name a model
+  the backend currently serves, and the page states plainly that the proxy does not
+  check the `Authorization` header it receives — which is safe only while it is bound
+  to loopback, so binding it to `0.0.0.0` replaces that note with a warning naming
+  the port anyone on the network can reach
 - 🔁 Three entry points, one set of rules: besides `/v1/chat/completions` the proxy
   also speaks `/v1/messages` (Anthropic) and `/v1/responses` (OpenAI Responses),
   translated through one intermediate representation so the honest behaviour is

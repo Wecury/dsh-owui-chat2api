@@ -694,6 +694,50 @@
 .ow-panel .ow-model-foot { margin: 8px 2px 0; }
 .ow-panel .ow-models-card { padding-top: 10px; }
 
+/* ---- connection guide ----
+ * The base URL is the one string a reader copies, so it is set in monospace at
+ * full size rather than inline in a paragraph. Snippets are scrollable rather than
+ * wrapped: a wrapped curl command breaks its own line continuations when pasted. */
+.ow-panel .ow-guide-base {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
+  padding: 8px 10px; border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 8%, transparent);
+}
+.ow-panel .ow-guide-url {
+  flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+}
+.ow-panel .ow-guide-eps { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 14px; }
+.ow-panel .ow-guide-ep {
+  display: grid; grid-template-columns: 42px 128px minmax(0, 1fr);
+  align-items: baseline; gap: 8px; padding: 3px 0; font-size: 11px;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .16));
+}
+.ow-panel .ow-guide-m {
+  font-size: 10px; letter-spacing: .04em; font-weight: 600;
+  color: var(--dsw-alias-state-success-primary, #34d399);
+}
+.ow-panel .ow-guide-p {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--dsw-alias-label-primary, #e5e7eb);
+}
+.ow-panel .ow-guide-w { color: var(--dsw-alias-label-secondary, #9ca3af); }
+.ow-panel .ow-guide-snip { margin: 0 0 10px; }
+.ow-panel .ow-guide-snip-h {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 4px; font-size: 11px;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+}
+.ow-panel .ow-guide-code {
+  margin: 0; padding: 8px 10px; border-radius: 8px;
+  overflow-x: auto; white-space: pre;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px; line-height: 1.55;
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 8%, transparent);
+}
+.ow-panel .ow-guide-foot { margin: 12px 0 0; }
+.ow-panel .ow-guide-card { padding-top: 10px; }
+
 /* ---- scrollbars (panel-wide) ---- */
 .ow-panel ::-webkit-scrollbar { width: 10px; height: 10px; }
 .ow-panel ::-webkit-scrollbar-track { background: transparent; }

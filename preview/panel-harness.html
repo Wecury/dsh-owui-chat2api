@@ -108,6 +108,14 @@ window.__modelsText = () => {
   const s = document.querySelector('#mount [data-sec="models"]')
   return s ? s.innerText.replace(/\s+/g, ' ').trim() : null
 }
+// The guide is built from the config plus the model table, so it can only be
+// checked after both have landed.
+window.__guideText = () => {
+  const s = document.querySelector('#mount [data-sec="guide"]')
+  return s ? s.innerText.replace(/\s+/g, ' ').trim() : null
+}
+window.__guideCode = () => Array.from(document.querySelectorAll('#mount .ow-guide-code')).map((p) => p.textContent)
+window.__guideNotes = () => Array.from(document.querySelectorAll('#mount [data-sec="guide"] .ow-note')).map((n) => ({ cls: n.className, text: n.innerText.replace(/\s+/g, ' ').trim() }))
 window.__modelRows = () => Array.from(document.querySelectorAll('#mount .ow-model-row')).map((r) => ({
   name: (r.querySelector('.ow-model-nm') || {}).innerText || '',
   ctx: (r.querySelector('.ow-model-ctx') || {}).innerText || '',

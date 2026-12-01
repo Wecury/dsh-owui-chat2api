@@ -28,6 +28,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // lib/panel.js
 var panel_exports = {};
 __export(panel_exports, {
+  connectGuide: () => connectGuide,
   createPanelInstance: () => createPanelInstance,
   csvCell: () => csvCell,
   requestsCsv: () => requestsCsv,
@@ -124,6 +125,22 @@ function createPanelInstance(opts) {
       srcProbe: "probe cache",
       srcUsage: "usage",
       srcSettings: "settings.yaml",
+      guide: "Connect",
+      guideWildcard: "The proxy is bound to {0}, so the address below is the one to dial from this machine.",
+      guideExposed: "The proxy is bound to {0}:{1}, so any machine that can reach this port can send requests through it. It does not check the Authorization header it receives - it only ever forwards with your own Open WebUI credentials. Bind it to 127.0.0.1 unless you mean to share it.",
+      guideNoAuth: "The Authorization header a client sends is not checked: this proxy always uses the Open WebUI credentials saved on this machine. That is safe only while it listens on loopback.",
+      guideNoModels: "No model is known yet, so the snippets below use a placeholder id. Open this page again once the backend answers.",
+      guideFoot: "Point any OpenAI-compatible client at the base URL above. /v1/messages takes Anthropic clients and requires max_tokens; /v1/responses speaks the Responses API.",
+      epChat: "OpenAI Chat Completions",
+      epMessages: "Anthropic Messages",
+      epMessagesNote: "max_tokens is required",
+      epResponses: "OpenAI Responses",
+      epModels: "the models this proxy will forward",
+      epUsage: "the numbers on this page",
+      epHealth: "is it up",
+      snipCurl: "curl",
+      snipCurlAnthropic: "curl (Anthropic)",
+      snipDsh: "DSH provider",
       effortScan: "Sync models & reasoning levels",
       effortScanHint: "Discovers models through the proxy, probes every reasoning level, and declares only the levels each model accepts into ~/.dsh/settings.yaml (backed up first). Also drops models deleted in Open WebUI. Restart DSH to apply.",
       effortRescan: "Force re-scan",
@@ -305,6 +322,22 @@ function createPanelInstance(opts) {
       srcProbe: "探测缓存",
       srcUsage: "用量",
       srcSettings: "settings.yaml",
+      guide: "接入",
+      guideWildcard: "代理监听在 {0},所以下面这个地址是本机要用的那个。",
+      guideExposed: "代理监听在 {0}:{1},所以任何能连到这个端口的机器都能通过它发请求。它不校验收到的 Authorization 头 - 永远只用本机保存的 Open WebUI 凭证转发。除非你确实要共享,否则请绑回 127.0.0.1。",
+      guideNoAuth: "客户端发来的 Authorization 头不会被校验:这个代理永远使用本机保存的 Open WebUI 凭证。这只在它监听回环地址时才是安全的。",
+      guideNoModels: "还不知道有哪些模型,所以下面的示例用占位 id。等后端有应答后再打开这一页。",
+      guideFoot: "把任何 OpenAI 兼容客户端指向上面这个 base URL 即可。/v1/messages 给 Anthropic 客户端用且必须带 max_tokens;/v1/responses 走 Responses API。",
+      epChat: "OpenAI Chat Completions",
+      epMessages: "Anthropic Messages",
+      epMessagesNote: "必须带 max_tokens",
+      epResponses: "OpenAI Responses",
+      epModels: "这个代理会转发的模型",
+      epUsage: "本页这些数字的来源",
+      epHealth: "还活着吗",
+      snipCurl: "curl",
+      snipCurlAnthropic: "curl(Anthropic)",
+      snipDsh: "DSH 提供方配置",
       effortScan: "一键同步模型与推理等级",
       effortScanHint: "扫描后端模型,逐个档位探测每个模型能接受的 reasoning_effort,只声明真正被接受的档位,写入 ~/.dsh/settings.yaml(自动备份),并把 Open WebUI 中已删除的模型从列表移除。重启 DSH 生效。",
       effortRescan: "强制重扫",
@@ -466,7 +499,7 @@ function createPanelInstance(opts) {
   var panel = document.createElement("div");
   if (mode === "overlay") panel.id = "dsh-owui-panel";
   panel.className = "ow-panel";
-  panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec" data-sec="status"></section><section class="ow-sec" data-sec="diag"></section><section class="ow-sec" data-sec="usage"></section><section class="ow-sec" data-sec="models"></section><section class="ow-sec" data-sec="config"></section><section class="ow-sec" data-sec="log"></section></div>';
+  panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec" data-sec="status"></section><section class="ow-sec" data-sec="diag"></section><section class="ow-sec" data-sec="usage"></section><section class="ow-sec" data-sec="models"></section><section class="ow-sec" data-sec="guide"></section><section class="ow-sec" data-sec="config"></section><section class="ow-sec" data-sec="log"></section></div>';
   var tracked = [];
   function track(el, type, fn) {
     el.addEventListener(type, fn);
@@ -548,6 +581,7 @@ function createPanelInstance(opts) {
   var secConfig = panel.querySelector('[data-sec="config"]');
   var secUsage = panel.querySelector('[data-sec="usage"]');
   var secModels = panel.querySelector('[data-sec="models"]');
+  var secGuide = panel.querySelector('[data-sec="guide"]');
   var secLog = panel.querySelector('[data-sec="log"]');
   var secNotice = panel.querySelector(".ow-notice");
   if (mode === "overlay") {
@@ -771,6 +805,7 @@ function createPanelInstance(opts) {
       modelsErr = "";
       modelsAt = Date.now();
       renderModelsRegion();
+      renderGuideRegion();
     }).catch(function(e) {
       modelsErr = String(e && e.message || e || "model list unreachable");
       renderModelsRegion();
@@ -795,6 +830,7 @@ function createPanelInstance(opts) {
       if (r.models) models = r.models;
       setBanner(r.written ? enabled ? t("modelEnabled") : t("modelDisabled") : t("modelUnchanged"), r.written ? "ok" : "info");
       renderModelsRegion();
+      renderGuideRegion();
       safeRefresh();
     }).catch(function(e) {
       modelsBusy = "";
@@ -869,6 +905,52 @@ function createPanelInstance(opts) {
     secModels.querySelectorAll("button[data-model-toggle]").forEach(function(b) {
       b.addEventListener("click", function() {
         toggleModel(b.getAttribute("data-model-toggle"), b.getAttribute("data-model-enable") === "1");
+      });
+    });
+  }
+  function renderGuideRegion() {
+    var ae = document.activeElement;
+    if (ae && secGuide.contains(ae) && ae.tagName === "INPUT") return;
+    var cfg = snap && snap.config || form || null;
+    var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
+    if (!cfgReady) {
+      secGuide.innerHTML = secHead("guide", t("guide")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("saveFirst")) + "</p></div>";
+      return;
+    }
+    var ids = [];
+    if (models && models.rows) {
+      for (var i = 0; i < models.rows.length; i++) {
+        if (!models.rows[i].disabled) ids.push(models.rows[i].id);
+      }
+    }
+    var g = connectGuide(cfg, { models: ids });
+    var body = "";
+    body += '<div class="ow-guide-base"><code class="ow-guide-url">' + esc(g.base) + '</code><button type="button" class="ow-log-btn" data-guide-copy="' + esc(g.base) + '" title="' + esc(t("copyLog")) + '">' + ic("copy") + "</button></div>";
+    if (g.wildcard) body += noteHtml(t("guideWildcard").replace("{0}", g.bindHost), "info");
+    for (var w = 0; w < g.warnings.length; w++) {
+      if (g.warnings[w].id === "exposed") {
+        body += noteHtml(t("guideExposed").replace("{0}", g.bindHost).replace("{1}", g.port), "warn");
+      }
+      if (g.warnings[w].id === "no-auth") body += noteHtml(t("guideNoAuth"), "info");
+    }
+    if (!ids.length) body += noteHtml(t("guideNoModels"), "info");
+    body += '<div class="ow-guide-eps">';
+    for (var e = 0; e < g.endpoints.length; e++) {
+      var ep = g.endpoints[e];
+      body += '<div class="ow-guide-ep"><span class="ow-guide-m">' + esc(ep.method) + '</span><span class="ow-guide-p">' + esc(ep.path) + '</span><span class="ow-guide-w">' + esc(t(ep.what)) + (ep.note ? " · " + esc(t(ep.note)) : "") + "</span></div>";
+    }
+    body += "</div>";
+    for (var s = 0; s < g.snippets.length; s++) {
+      var sn = g.snippets[s];
+      body += '<div class="ow-guide-snip"><div class="ow-guide-snip-h"><span>' + esc(t(sn.title)) + '</span><button type="button" class="ow-log-btn" data-guide-copy="' + esc(sn.body) + '" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></div><pre class="ow-guide-code">' + esc(sn.body) + "</pre></div>";
+    }
+    body += '<p class="ow-hint ow-guide-foot">' + esc(t("guideFoot")) + "</p>";
+    secGuide.innerHTML = secHead("guide", t("guide")) + '<div class="ow-card ow-guide-card">' + body + "</div>";
+    secGuide.querySelectorAll("button[data-guide-copy]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        copyText(b.getAttribute("data-guide-copy"));
+        setBanner(t("copied"), "ok");
+        safeRefresh();
       });
     });
   }
@@ -1557,6 +1639,7 @@ function createPanelInstance(opts) {
     renderDiagRegion();
     renderUsageRegion();
     renderModelsRegion();
+    renderGuideRegion();
     renderLogRegion();
   }
   function renderAll() {
@@ -1567,6 +1650,7 @@ function createPanelInstance(opts) {
     renderConfigRegion();
     renderUsageRegion();
     renderModelsRegion();
+    renderGuideRegion();
     renderLogRegion();
   }
   var ICONS = {
@@ -1591,8 +1675,8 @@ function createPanelInstance(opts) {
     if (!body) return "";
     return '<svg class="ow-ic' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
   }
-  var SEC_COLOR = { status: "#60a5fa", config: "#a78bfa", usage: "#34d399", models: "#f472b6", log: "#fbbf24" };
-  var SEC_ICON = { status: "activity", config: "settings", usage: "chart-bar", models: "cpu", log: "file-text" };
+  var SEC_COLOR = { status: "#60a5fa", config: "#a78bfa", usage: "#34d399", models: "#f472b6", guide: "#22d3ee", log: "#fbbf24" };
+  var SEC_ICON = { status: "activity", config: "settings", usage: "chart-bar", models: "cpu", guide: "key", log: "file-text" };
   var BAR_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#22d3ee"];
   var STAT_COLORS = { calls: "#60a5fa", inTok: "#34d399", outTok: "#f472b6", cached: "#a78bfa", cacheHit: "#a78bfa", latency: "#94a3b8", ttft: "#22d3ee", reasoning: "#c084fc", errs: "#f87171", est: "#fb923c", cost: "#fbbf24" };
   function secHead(key, label) {
@@ -1865,6 +1949,76 @@ function trendSeries(daily, opts) {
   }
   const max = bars.reduce((m, b) => b.missing ? m : Math.max(m, b.tokens), 0);
   return { state: max > 0 ? "drawn" : "zero", bars, max, gaps };
+}
+function isLoopbackHost(host) {
+  const h = String(host || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h === "::1" || h === "0:0:0:0:0:0:0:1") return true;
+  if (/^127\./.test(h)) return true;
+  return false;
+}
+function connectGuide(cfg, opts) {
+  const c = cfg || {};
+  const o = opts || {};
+  const bindHost = String(c.host || "").trim() || "127.0.0.1";
+  const rawPort = Math.floor(Number(c.port));
+  const port = Number.isFinite(rawPort) && rawPort >= 1 && rawPort <= 65535 ? rawPort : 8e3;
+  const wildcard = bindHost === "0.0.0.0" || bindHost === "::" || bindHost === "[::]";
+  const dialHost = wildcard ? "127.0.0.1" : bindHost;
+  const base = "http://" + dialHost + ":" + port + "/v1";
+  const loopback = isLoopbackHost(bindHost);
+  const models = Array.isArray(o.models) ? o.models.filter((m) => typeof m === "string" && m) : [];
+  const model = models.length ? models[0] : "your-model-id";
+  const endpoints = [
+    { method: "POST", path: "/v1/chat/completions", what: "epChat" },
+    { method: "POST", path: "/v1/messages", what: "epMessages", note: "epMessagesNote" },
+    { method: "POST", path: "/v1/responses", what: "epResponses" },
+    { method: "GET", path: "/v1/models", what: "epModels" },
+    { method: "GET", path: "/v1/usage", what: "epUsage" },
+    { method: "GET", path: "/health", what: "epHealth" }
+  ];
+  const snippets = [
+    {
+      id: "curl-chat",
+      title: "snipCurl",
+      lang: "bash",
+      body: "curl " + base + `/chat/completions \\
+  -H 'Content-Type: application/json' \\
+  -H 'Authorization: Bearer anything' \\
+  -d '{"model":"` + model + `","messages":[{"role":"user","content":"hi"}]}'`
+    },
+    {
+      id: "curl-anthropic",
+      title: "snipCurlAnthropic",
+      lang: "bash",
+      body: "curl " + base + `/messages \\
+  -H 'Content-Type: application/json' \\
+  -d '{"model":"` + model + `","max_tokens":64,"messages":[{"role":"user","content":"hi"}]}'`
+    },
+    {
+      id: "dsh",
+      title: "snipDsh",
+      lang: "yaml",
+      body: "chat2api:\n  api: openai-completions\n  baseURL: " + base + "\n  headers:\n    Authorization: Bearer chat2api-local\n  models:\n    - id: " + model + "\n"
+    }
+  ];
+  const warnings = [];
+  if (!loopback) warnings.push({ id: "exposed", severity: "warn" });
+  else warnings.push({ id: "no-auth", severity: "info" });
+  return {
+    base,
+    bindHost,
+    dialHost,
+    port,
+    wildcard,
+    loopback,
+    // True when the bind address is reachable from another machine, i.e. when the
+    // "no inbound auth" fact stops being harmless.
+    exposed: !loopback,
+    models,
+    endpoints,
+    snippets,
+    warnings
+  };
 }
 var init_panel = __esm({
   "lib/panel.js"() {
