@@ -204,6 +204,15 @@ POST http://127.0.0.1:57685/dsh-owui-chat2api/api/config
 | 24 | 路由与面板测试（`node --test` + happy-dom） | 覆盖 §5.1 的 403、§5.2 的错误帧 |
 | 25 | 删 `chat2api/dashboard.html`，或保留但声明"非 DSH 场景" | 避免第三套 UI |
 
+**完成情况（2026-12）**：#21 → `chat2api/owui_ir.py` + `chat2api.py` 三方言共用一条
+流式路径（P1 `f1c851f`）；#23 → `test/python/test_proxy_http.py` 的 `FakeUpstream` +
+端口 0 真服务；#24 → `test/*.test.js` 现有 19 个文件含 `routes.test.js` 与
+`http-guard.test.js`；#25 → 保留并加了说明与两处修复（`8473678`）；#22 → 不止做了密钥，
+还发现并修掉了比计划描述严重得多的问题：代理对**每个响应**都发
+`Access-Control-Allow-Origin: *` 且不做任何入站校验，实测陌生网页可读走 31,938 条用量
+记录并用掉配额。现在来源、密钥、写标记三道判定在 `chat2api/owui_guard.py` 里，见
+DEVELOPMENT.md 的「代理自己的入站门禁」一节。**配额仍未做**（单 key 限额不在本轮范围）。
+
 ---
 
 ## 七、建议的下一步
