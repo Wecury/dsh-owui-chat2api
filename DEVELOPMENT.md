@@ -211,7 +211,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——十三个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——十四个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -236,6 +236,12 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     面板轮询与保存照常 200、非浏览器调用放行、方法错误仍是 405。
   - `test/config-dir.test.js`：`chat2apiDir` 闸门——未确认不跑、确认后记录
     SHA-256、脚本被换回退自带副本、改路径清空指纹、相对/UNC 路径拒绝。
+  - `test/retention.test.js`：历史保留天数这个旋钮——默认 365（与 python 侧
+    默认一致，所以装上不会悄悄缩短任何人的历史）、`0` 是"永久保留"而不是
+    "删到只剩今天"、负数/非数字/空值回退到默认而不是被原样写进控制文件、小数
+    向下取整、值真的进了子进程 env、而**没配置时该变量根本不出现**（让
+    `owui_usage.py` 保留自己的默认，而不是被钉在面板碰巧持有的数字上）；另有一条
+    钉住子进程 env 仍是白名单（`OPENAI_API_KEY` 不会被带进去）。
   - `test/row-config.test.js`：插件设置行（`Config`）与面板共用一份存储时的优先级
     ——行里留在默认值 = 没在这一层设置（面板说了算）、行里改成别的值 = 显式覆盖
     （行优先，面板拒绝保存并报出键名）、被拒的值连磁盘都不写；另用**真实 schema**
@@ -274,7 +280,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     状态（`zero`）、窗口按最近 `maxBars` 天截断且截掉的是老的那一端、乱序输入会排序、
     坏日期行被丢掉而不是让图表崩掉。还有一条渲染层回归断言：画图必须经过
     `trendSeries()` 且必须输出 `ow-trend-gap`，不许自己把 `daily` 直接映射成柱子。
-- `python -m unittest discover -s test/python -t .` —— 52 个用例，跑在真实 socket
+- `python -m unittest discover -s test/python -t .` —— 54 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`
   次）且重试耗尽才报错、上游只缺 `[DONE]` 时礼貌收尾、非法 JSON 400、
@@ -292,7 +298,10 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     插入落在它自己的本地日、同一天五次插入累加成一行（`ttft_calls` 只数真计时的
     那一次）、不同天分行、**老代理只写 `usage` 不写聚合表会被发现并重建**、
     **删行会被发现并重建**、**时区变化会重新分桶**、**retention 剪枝后不留下
-    陈旧日**、range 窗口真的下推到 `WHERE day >= ?`、yesterday 排除今天。
+    陈旧日**、range 窗口真的下推到 `WHERE day >= ?`、yesterday 排除今天；另外
+    两条钉住保留策略的边界——**`0` 表示永久保留**（照字面执行 `now - 0 days`
+    会把全部历史删掉）、**非数字的窗口值回退到默认而不是让 `usage_insert`
+    抛异常**（那是记账路径，抛异常会连正在记录的这次调用一起丢掉）。
   - `test/python/test_protocols.py`：`/v1/messages` 与 `/v1/responses` 两个入口——
     **同一套诚实规则换一种方言也必须成立**：完整回答在 Anthropic 侧只开一个 text
     block 并关一次、最后是 `message_stop`；断流是 `error` 事件且**没有**

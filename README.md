@@ -55,9 +55,12 @@ DeepSeek Harness (or any OpenAI-compatible client)
   The series is served from a daily rollup that is derived from the call table and
   rebuilt from it whenever the two can disagree, so the chart stays instant at
   tens of thousands of calls without ever becoming a second source of truth
-- 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port` and
-  `autoStart` are editable from DSH's Settings > Plugins form; a field set there
+- 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port`, `autoStart` and
+  `retentionDays` are editable from DSH's Settings > Plugins form; a field set there
   wins over the panel, which shows it locked instead of silently discarding edits
+- 🗄️ Bounded history: `retentionDays` (default 365, `0` keeps everything) is applied
+  when the proxy starts, so old calls are pruned on a schedule instead of the usage
+  database growing forever — and saving the field never deletes anything by itself
 - 🔁 Three entry points, one set of rules: besides `/v1/chat/completions` the proxy
   also speaks `/v1/messages` (Anthropic) and `/v1/responses` (OpenAI Responses),
   translated through one intermediate representation so the honest behaviour is

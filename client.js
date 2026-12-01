@@ -32,6 +32,7 @@ __export(panel_exports, {
   csvCell: () => csvCell,
   requestsCsv: () => requestsCsv,
   timeOf: () => timeOf,
+  trendSeries: () => trendSeries,
   ttftAverage: () => ttftAverage,
   usageView: () => usageView,
   whyAction: () => whyAction
@@ -89,6 +90,9 @@ function createPanelInstance(opts) {
       autoStart: "Start automatically with DSH",
       save: "Save",
       saved: "Saved",
+      retention: "Keep history for (days)",
+      retentionHint: "Calls older than this are pruned from the usage database. 0 keeps everything. The proxy applies it the next time it starts, so nothing is deleted by saving this field.",
+      retentionInvalid: "Enter a whole number of days, 0 or more.",
       effortScan: "Sync models & reasoning levels",
       effortScanHint: "Discovers models through the proxy, probes every reasoning level, and declares only the levels each model accepts into ~/.dsh/settings.yaml (backed up first). Also drops models deleted in Open WebUI. Restart DSH to apply.",
       effortRescan: "Force re-scan",
@@ -158,6 +162,13 @@ function createPanelInstance(opts) {
       reqCut: "interrupted",
       exportCsv: "Download these requests as CSV",
       exported: "Exported {0} requests as CSV.",
+      trend: "Daily trend",
+      trendHint: "Tokens per day in this range. A day with no recorded calls is drawn as a gap, not as zero traffic.",
+      trendInsufficient: "Not enough days yet to draw a trend - one value is not a curve.",
+      trendZero: "These days recorded calls but no tokens.",
+      trendGaps: "{0} of {1} days in this window recorded nothing at all - drawn as gaps, not as zero traffic.",
+      trendNoData: "nothing recorded",
+      trendTip: "{0} · {1} calls · {2} tokens",
       start: "Start",
       stop: "Stop",
       login: "Login",
@@ -229,6 +240,9 @@ function createPanelInstance(opts) {
       autoStart: "随 DSH 自动启动",
       save: "保存",
       saved: "已保存",
+      retention: "历史保留天数",
+      retentionHint: "早于这个天数的调用会从用量库里删除。填 0 表示永久保留。代理在下次启动时才执行,所以保存这个字段本身不会删掉任何东西。",
+      retentionInvalid: "请填一个 0 或更大的整数天数。",
       effortScan: "一键同步模型与推理等级",
       effortScanHint: "扫描后端模型,逐个档位探测每个模型能接受的 reasoning_effort,只声明真正被接受的档位,写入 ~/.dsh/settings.yaml(自动备份),并把 Open WebUI 中已删除的模型从列表移除。重启 DSH 生效。",
       effortRescan: "强制重扫",
@@ -298,6 +312,13 @@ function createPanelInstance(opts) {
       reqCut: "被截断",
       exportCsv: "把这份明细下载为 CSV",
       exported: "已导出 {0} 条请求为 CSV。",
+      trend: "每日趋势",
+      trendHint: "该时间段内每天的 token 量。完全没有记录的日子画成缺口,而不是当成零流量。",
+      trendInsufficient: "天数还不够画趋势 - 一个点不是曲线。",
+      trendZero: "这几天有调用记录,但没有 token。",
+      trendGaps: "这段窗口里有 {0} / {1} 天完全没有记录 - 画成缺口,而不是零流量。",
+      trendNoData: "没有记录",
+      trendTip: "{0} · {1} 次调用 · {2} tokens",
       start: "启动",
       stop: "停止",
       login: "登录",
@@ -735,6 +756,15 @@ function createPanelInstance(opts) {
     });
   }
   function doSave() {
+    if (form && form.retentionDays !== void 0 && form.retentionDays !== "") {
+      var rd = String(form.retentionDays).trim();
+      if (!/^\d+$/.test(rd)) {
+        setBanner(t("retentionInvalid"), "err");
+        safeRefresh();
+        return;
+      }
+      form = Object.assign({}, form, { retentionDays: Number(rd) });
+    }
     withBusy(api("config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form || {}) }).then(function(r) {
       snap = r || snap;
       var bad = r && r.startResult && !r.startResult.ok;
@@ -946,7 +976,7 @@ function createPanelInstance(opts) {
     var isLocked = function(k) {
       return rowOver[k] !== void 0;
     };
-    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + '</span></label><div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
+    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + "</span></label>" + fieldHtml("retentionDays", t("retention"), esc(t("retentionHint")), "365", isLocked("retentionDays")) + '<div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
     secConfig.innerHTML = html;
     secConfig.querySelectorAll("input[type=text]").forEach(function(el) {
       el.addEventListener("input", function() {
@@ -1034,6 +1064,36 @@ function createPanelInstance(opts) {
       setBanner(String(e && e.message || e), "err");
     }
   }
+  function trendHtml(daily) {
+    var series = trendSeries(daily, { maxBars: 30 });
+    if (series.state === "insufficient") {
+      return '<p class="ow-muted ow-trend-note">' + esc(t("trendInsufficient")) + "</p>";
+    }
+    if (series.state === "zero") {
+      return '<p class="ow-muted ow-trend-note">' + esc(t("trendZero")) + "</p>";
+    }
+    var bars = series.bars;
+    var max = series.max;
+    var html = '<div class="ow-trend"><div class="ow-trend-h"><span class="ow-log-sum-lbl">' + esc(t("trend")) + '</span><span class="ow-hint">' + esc(t("trendHint")) + '</span></div><div class="ow-trend-plot">';
+    for (var i = 0; i < bars.length; i++) {
+      var b = bars[i];
+      if (b.missing) {
+        html += '<div class="ow-trend-bar ow-trend-gap" title="' + esc(b.day + " - " + t("trendNoData")) + '"></div>';
+        continue;
+      }
+      var pct = max ? Math.max(2, Math.round(b.tokens / max * 100)) : 2;
+      var tip = t("trendTip").replace("{0}", b.day).replace("{1}", fmtC(b.calls)).replace("{2}", fmtC(b.tokens));
+      html += '<div class="ow-trend-bar" title="' + esc(tip) + '"><div class="ow-trend-fill" style="height:' + pct + '%"></div></div>';
+    }
+    html += "</div>";
+    var first = bars[0].day.slice(5);
+    var last = bars[bars.length - 1].day.slice(5);
+    html += '<div class="ow-trend-axis"><span>' + esc(first) + "</span><span>" + esc(last) + "</span></div>";
+    if (series.gaps > 0) {
+      html += '<p class="ow-hint ow-trend-gaps">' + esc(t("trendGaps").replace("{0}", series.gaps).replace("{1}", bars.length)) + "</p>";
+    }
+    return html + "</div>";
+  }
   function renderUsageRegion() {
     var ae = document.activeElement;
     if (ae && secUsage.contains(ae) && ae.tagName === "INPUT") return;
@@ -1109,6 +1169,7 @@ function createPanelInstance(opts) {
         if (!cacheKnown && cacheFieldPresent && s.calls) {
           body += '<p class="ow-muted ow-cache-note">' + esc(t("cacheNote")) + "</p>";
         }
+        body += trendHtml(usage.daily);
         var rows = usage.per_model || [];
         if (rows.length) {
           var list = rows.map(function(m) {
@@ -1573,6 +1634,50 @@ function timeOf(ts) {
   const d = new Date(n * 1e3);
   const p = (v) => String(v).padStart(2, "0");
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+function dayKeyOf(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+  return m ? m[1] + "-" + m[2] + "-" + m[3] : "";
+}
+function dayMsOf(key) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : NaN;
+}
+function keyOfMs(ms) {
+  const d = new Date(ms);
+  const p = (v) => String(v).padStart(2, "0");
+  return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate());
+}
+function trendSeries(daily, opts) {
+  const maxBars = Math.max(2, Number(opts && opts.maxBars || 30));
+  const rows = (Array.isArray(daily) ? daily : []).filter((r) => r && dayKeyOf(r.day)).sort((a, b) => dayMsOf(dayKeyOf(a.day)) - dayMsOf(dayKeyOf(b.day)));
+  if (rows.length < 2) return { state: "insufficient", bars: [], max: 0, gaps: 0 };
+  const byDay = /* @__PURE__ */ new Map();
+  for (const r of rows) byDay.set(dayKeyOf(r.day), r);
+  const end = dayMsOf(dayKeyOf(rows[rows.length - 1].day));
+  let start = dayMsOf(dayKeyOf(rows[0].day));
+  if (Math.round((end - start) / 864e5) + 1 > maxBars) {
+    start = end - (maxBars - 1) * 864e5;
+  }
+  const bars = [];
+  let gaps = 0;
+  for (let ms = start; ms <= end; ms += 864e5) {
+    const key = keyOfMs(ms);
+    const row = byDay.get(key);
+    if (!row) {
+      gaps++;
+      bars.push({ day: key, missing: true, calls: 0, tokens: 0 });
+      continue;
+    }
+    bars.push({
+      day: key,
+      missing: false,
+      calls: Number(row.calls) || 0,
+      tokens: (Number(row.in_tokens) || 0) + (Number(row.out_tokens) || 0)
+    });
+  }
+  const max = bars.reduce((m, b) => b.missing ? m : Math.max(m, b.tokens), 0);
+  return { state: max > 0 ? "drawn" : "zero", bars, max, gaps };
 }
 var init_panel = __esm({
   "lib/panel.js"() {

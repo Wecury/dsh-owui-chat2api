@@ -331,11 +331,17 @@ def usage_insert(row: dict):
         # Bounded history: occasionally drop rows older than the retention
         # window (env DSH_OWUI_USAGE_RETENTION_DAYS, default 365) so the table
         # cannot grow without bound. Runs every 100 inserts, not per row.
+        # 0 or a negative window means "keep everything" - the cutoff is not applied
+        # at all, because `now - 0 days` would delete the entire history.
         if _USAGE_INSERT_COUNT % 100 == 0:
-            days = int(os.environ.get("DSH_OWUI_USAGE_RETENTION_DAYS", "365"))
-            conn.execute("DELETE FROM usage WHERE ts < ?", (time.time() - days * 86400,))
-            # Pruning changed the row count, so the rollup now overstates history.
-            # _daily_sync() notices on the next read and rebuilds; nothing to do here.
+            try:
+                days = int(os.environ.get("DSH_OWUI_USAGE_RETENTION_DAYS", "365"))
+            except ValueError:
+                days = 365
+            if days > 0:
+                conn.execute("DELETE FROM usage WHERE ts < ?", (time.time() - days * 86400,))
+                # Pruning changed the row count, so the rollup now overstates history.
+                # _daily_sync() notices on the next read and rebuilds; nothing to do here.
         conn.commit()
     finally:
         conn.close()

@@ -141,6 +141,32 @@ class DailyRollupTests(unittest.TestCase):
         self.assertEqual(len(d), 1, "the pruned day must be gone from the rollup too")
         self.assertEqual(d[0]["day"], time.strftime("%Y-%m-%d", time.localtime()))
 
+    def test_a_zero_window_keeps_everything(self):
+        # 0 is the "keep everything" answer, and it has to be special-cased: taken
+        # literally, `now - 0 days` would delete the entire history on the first prune.
+        old = time.time() - 400 * 86400
+        self.mod.usage_insert(row(old))
+        os.environ["DSH_OWUI_USAGE_RETENTION_DAYS"] = "0"
+        try:
+            for _ in range(100):
+                self.mod.usage_insert(row(time.time()))
+        finally:
+            os.environ.pop("DSH_OWUI_USAGE_RETENTION_DAYS", None)
+        self.assertEqual(len(self.daily()), 2, "a zero window must not prune the old day")
+
+    def test_a_non_numeric_window_falls_back_instead_of_crashing(self):
+        # The value travels from a config file, so it can arrive as anything. A crash
+        # here would be inside usage_insert - i.e. it would lose the call it was
+        # recording, not just the prune.
+        self.mod.usage_insert(row(time.time()))
+        os.environ["DSH_OWUI_USAGE_RETENTION_DAYS"] = "not-a-number"
+        try:
+            for _ in range(100):
+                self.mod.usage_insert(row(time.time()))
+        finally:
+            os.environ.pop("DSH_OWUI_USAGE_RETENTION_DAYS", None)
+        self.assertEqual(self.daily()[0]["calls"], 101)
+
     def test_range_windows_are_pushed_down_to_the_rollup(self):
         now = time.time()
         self.mod.usage_insert(row(now))

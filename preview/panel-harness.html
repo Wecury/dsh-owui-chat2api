@@ -16,7 +16,7 @@
 const state = {
   usage: null,
   recent: null,
-  config: { baseUrl: 'https://chat.example.com', host: '127.0.0.1', port: 8000, autoStart: true, chat2apiDir: '' },
+  config: { baseUrl: 'https://chat.example.com', host: '127.0.0.1', port: 8000, autoStart: true, retentionDays: 365, chat2apiDir: '' },
   runtimeStatus: { state: 'running' },
   diagnostics: { python: 'ok', deps: 'ok' },
   depsInstall: null,
@@ -35,11 +35,15 @@ try {
 } catch (e) { /* ignore a malformed preset */ }
 
 const realFetch = window.fetch
+// The host serves the RESOLVED config (control file + the settings row on top), not the
+// control file alone, so the harness has to merge the same way or a locked field would
+// display the value it does not actually have.
+const resolvedConfig = () => Object.assign({}, state.config, state.rowOverrides)
 window.fetch = async (url, opts) => {
   const u = String(url)
   window.__calls.push(u)
   const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } })
-  if (u.includes('/api/status')) return json({ ok: true, config: state.config, runtimeStatus: state.runtimeStatus, diagnostics: state.diagnostics, depsInstall: state.depsInstall, chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides })
+  if (u.includes('/api/status')) return json({ ok: true, config: resolvedConfig(), runtimeStatus: state.runtimeStatus, diagnostics: state.diagnostics, depsInstall: state.depsInstall, chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides })
   if (u.includes('/api/usage')) {
     // range=recent is a different read from the aggregate ranges, exactly like the
     // real route: a harness that answered both from one payload would hide the bug
@@ -51,7 +55,7 @@ window.fetch = async (url, opts) => {
   if (u.includes('/api/config')) {
     // Mimic the host: keys the settings row owns are refused and named back.
     const refused = Object.keys(state.rowOverrides)
-    return json({ ok: true, config: state.config, chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides, refused })
+    return json({ ok: true, config: resolvedConfig(), chat2apiDirInfo: { source: 'bundled', dir: '/x' }, rowOverrides: state.rowOverrides, refused })
   }
   return json({ ok: true })
 }
