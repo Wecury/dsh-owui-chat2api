@@ -55,6 +55,12 @@ DeepSeek Harness (or any OpenAI-compatible client)
   The series is served from a daily rollup that is derived from the call table and
   rebuilt from it whenever the two can disagree, so the chart stays instant at
   tens of thousands of calls without ever becoming a second source of truth
+- 🧩 Model page: one row per model the backend serves, with the three facts that are
+  easy to confuse kept visibly apart — context length as the backend publishes it
+  (`not published`, never `0`), the thinking levels the probe actually got accepted
+  (`not probed` / `accepts none` / the accepted list), and today's calls and cost.
+  A model switched off here is left out of the next sync on purpose, and the models
+  still declared to DSH but no longer served are named rather than silently dropped
 - 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port`, `autoStart` and
   `retentionDays` are editable from DSH's Settings > Plugins form; a field set there
   wins over the panel, which shows it locked instead of silently discarding edits

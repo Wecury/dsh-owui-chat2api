@@ -381,6 +381,30 @@ def effort_levels_get(model: str) -> list[str] | None:
     return [v for v in raw.split(",") if v]
 
 
+def effort_levels_all() -> dict:
+    """Every cached probe row, keyed by model: {"levels": [...] | None, "at": float}.
+
+    None levels means the row predates the levels column (or was never probed) - the
+    caller must say "unknown" instead of "no levels accepted", which is the same
+    distinction effort_levels_get() makes for one model.
+    """
+    conn = _usage_db_connect()
+    try:
+        rows = conn.execute("SELECT model, levels, at FROM effort_probe").fetchall()
+    except Exception:
+        return {}
+    finally:
+        conn.close()
+    out = {}
+    for row in rows:
+        raw = row["levels"] or ""
+        out[row["model"]] = {
+            "levels": [v for v in raw.split(",") if v] if raw else None,
+            "at": float(row["at"] or 0),
+        }
+    return out
+
+
 def effort_cache_set(model: str, support: int, err: str = "", levels=None):
     conn = _usage_db_connect()
     try:

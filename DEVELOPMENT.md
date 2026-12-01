@@ -211,7 +211,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——十四个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——十六个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -280,6 +280,21 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     状态（`zero`）、窗口按最近 `maxBars` 天截断且截掉的是老的那一端、乱序输入会排序、
     坏日期行被丢掉而不是让图表崩掉。还有一条渲染层回归断言：画图必须经过
     `trendSeries()` 且必须输出 `ow-trend-gap`，不许自己把 `daily` 直接映射成柱子。
+  - `test/models.test.js`：`buildModelRows()`——把"后端此刻提供什么"、"探测缓存说它
+    接受什么档位"、"settings.yaml 里声明了什么"这三份**失败方式各不相同**的来源合成
+    一张表。钉住：虚拟档位变体（`<base>-High` 等）折叠进 base 行而不是各占一行
+    （它们不是 Open WebUI 里的独立模型，单列会重复计用量、且"是否已声明"会含混）；
+    `declared` 与 `disabled` 是两个独立字段（从未同步 = 缺失，用户主动关掉 = 禁用）；
+    上下文长度读不到时是 `null` 而**不是 0**；没有用量行时是 `usageKnown:false` 而
+    不是"0 次调用"；`levels` 三态（`null` 从未探测 / `[]` 探过但不接受 / 数组）；
+    未定价模型 `cost:null`；排序用 code-unit 而不是 locale。
+  - `test/model-toggle.test.js`：模型开关的整条写入链——关掉时**先**记下意图
+    （控制文件的 `disabledModels`）再从 settings 移除并留 `.bak-models-` 备份，所以
+    settings 写失败时禁用意图仍在、下次同步会收敛到它而不是静默忘记；重新启用恢复
+    声明并清空意图；关掉一个从未声明过的模型不算错误（没什么可删）；**关掉最后一个
+    模型留下空列表而不是被拒**（"后端什么都不提供"是探测失败的症状，而"用户把它们
+    全关了"是一个决定，`removeModels` 的 `allowEmpty` 就是这条分界）；空 id 被拒且
+    什么都不写。
 - `python -m unittest discover -s test/python -t .` —— 54 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`

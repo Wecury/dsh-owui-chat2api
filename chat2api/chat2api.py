@@ -22,10 +22,11 @@ Usage:
   python3 chat2api.py --token "eyJ..." --no-browser
 
 OpenAI-compatible endpoints:
-  GET  /v1/models             list models
+  GET  /v1/models             list models (?refresh=1 forces a fresh read)
   POST /v1/chat/completions   chat completions (stream=true returns SSE)
   POST /v1/messages           Anthropic Messages API (stream=true returns SSE)
   POST /v1/responses          OpenAI Responses API (stream=true returns SSE)
+  GET  /v1/efforts            reasoning levels each model was probed to accept
   GET  /v1/version            version info
 
 The two extra entry points are translated into the same upstream request shape
@@ -59,7 +60,7 @@ import requests
 # sibling module (DSH addition) so this file stays close to upstream's
 # proxy core for diffing.
 from owui_usage import (SSE_DATA_RE, build_usage_row, effort_cache_get,
-                        effort_cache_set, effort_levels_get,
+                        effort_cache_set, effort_levels_all, effort_levels_get,
                         extract_usage_block, usage_insert,
                         usage_query)
 # Wire-format translation for the two extra entry points (/v1/messages and
@@ -725,11 +726,24 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"openwebui": r.json() if r.status_code == 200 else None,
                              "chat2api": "1.0.0"})
         elif path in ("/v1/models", "/api/models"):
-            models = proxy.list_models(force=True)
+            # Cached for 60 s unless the caller asks for a fresh read: a model list
+            # is a page the panel can open repeatedly, and every forced read costs a
+            # round trip to Open WebUI (which itself may re-probe the backend).
+            force = (qs.get("refresh") or [""])[0] in ("1", "true", "yes")
+            models = proxy.list_models(force=force)
             if models is None:
                 self._error(502, "Failed to fetch model list (auth may have expired)")
                 return
             self._json(200, models)
+        elif path == "/v1/efforts":
+            # The reasoning levels each model was PROBED to accept. Kept next to the
+            # model list so the panel can show "declared levels" without reading the
+            # usage DB itself (the host has no sqlite driver).
+            self._json(200, {
+                "probed": effort_levels_all(),
+                "probe_levels": list(EFFORT_PROBE_LEVELS),
+                "virtual_suffixes": dict(EFFORT_LEVELS),
+            })
         elif path == "/v1/usage":
             # Token usage aggregates. Range comes from ?range=
             # (today|yesterday|month|cumulative|recent). Defaults to today.

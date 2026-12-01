@@ -93,6 +93,37 @@ function createPanelInstance(opts) {
       retention: "Keep history for (days)",
       retentionHint: "Calls older than this are pruned from the usage database. 0 keeps everything. The proxy applies it the next time it starts, so nothing is deleted by saving this field.",
       retentionInvalid: "Enter a whole number of days, 0 or more.",
+      models: "Models",
+      modelsHint: "What the backend serves right now, what DSH was told about, and which thinking levels each model actually accepted when probed. A model you switch off here is left out of the next sync on purpose.",
+      modelsSettingsPath: "Declared in {0}.",
+      modelsNone: "The backend is answering but serves no models.",
+      modelsStale: "The model list has not been readable for {ago} ({reason}) - what you see below is older than that.",
+      modelsUnreadable: "The model list could not be read at all ({reason}). This is not an empty backend - nothing has been read yet.",
+      modelsPartial: "Read only in part: {0}. The columns that come from those sources are missing, not empty.",
+      modelsStaleDecl: "{0} model(s) are declared to DSH but no longer served: {1}. The next sync removes them.",
+      model: "Model",
+      context: "Context",
+      levels: "Thinking levels",
+      todayCalls: "Calls today",
+      contextUnknown: "not published",
+      levelsUnknown: "not probed",
+      levelsNone: "accepts none",
+      noRecord: "no record",
+      declaredToDsh: "declared to DSH",
+      notDeclared: "not declared to DSH yet",
+      enable: "Enable",
+      disable: "Disable",
+      working: "Working…",
+      enableHint: "Declare this model to DSH again, so it shows up in the model picker.",
+      disableHint: "Stop declaring this model to DSH. It stays in the backend; DSH just stops listing it.",
+      modelEnabled: "Enabled - declared again in ~/.dsh/settings.yaml. Restart DSH to see it in the picker.",
+      modelDisabled: "Disabled - removed from ~/.dsh/settings.yaml. Restart DSH to drop it from the picker.",
+      modelUnchanged: "Nothing to change: the settings file already said this.",
+      modelToggleFailed: "The model switch did not go through.",
+      srcBackend: "backend",
+      srcProbe: "probe cache",
+      srcUsage: "usage",
+      srcSettings: "settings.yaml",
       effortScan: "Sync models & reasoning levels",
       effortScanHint: "Discovers models through the proxy, probes every reasoning level, and declares only the levels each model accepts into ~/.dsh/settings.yaml (backed up first). Also drops models deleted in Open WebUI. Restart DSH to apply.",
       effortRescan: "Force re-scan",
@@ -243,6 +274,37 @@ function createPanelInstance(opts) {
       retention: "历史保留天数",
       retentionHint: "早于这个天数的调用会从用量库里删除。填 0 表示永久保留。代理在下次启动时才执行,所以保存这个字段本身不会删掉任何东西。",
       retentionInvalid: "请填一个 0 或更大的整数天数。",
+      models: "模型",
+      modelsHint: "后端此刻提供什么、DSH 被声明了什么、以及探测时每个模型真正接受了哪些思考档位。在这里关掉的模型,下次同步会故意跳过。",
+      modelsSettingsPath: "声明写在 {0}。",
+      modelsNone: "后端能应答,但一个模型都不提供。",
+      modelsStale: "模型列表已经 {ago} 没能读到了({reason}) - 下面显示的是那之前的内容。",
+      modelsUnreadable: "模型列表一次都没能读到({reason})。这不是后端没有模型,而是还没读到过。",
+      modelsPartial: "只读到一部分:{0}。来自这些来源的列是缺失的,不是空的。",
+      modelsStaleDecl: "有 {0} 个模型已声明给 DSH,但后端不再提供:{1}。下次同步会移除它们。",
+      model: "模型",
+      context: "上下文",
+      levels: "思考档位",
+      todayCalls: "今日调用",
+      contextUnknown: "未公布",
+      levelsUnknown: "未探测",
+      levelsNone: "不接受任何档位",
+      noRecord: "无记录",
+      declaredToDsh: "已声明给 DSH",
+      notDeclared: "尚未声明给 DSH",
+      enable: "启用",
+      disable: "禁用",
+      working: "处理中…",
+      enableHint: "重新把这个模型声明给 DSH,让它出现在模型选择器里。",
+      disableHint: "不再把这个模型声明给 DSH。它仍在后端,只是 DSH 不再列出它。",
+      modelEnabled: "已启用 - 重新写入 ~/.dsh/settings.yaml。重启 DSH 后出现在模型选择器里。",
+      modelDisabled: "已禁用 - 已从 ~/.dsh/settings.yaml 移除。重启 DSH 后从选择器里消失。",
+      modelUnchanged: "无需改动:配置文件里已经是这个状态了。",
+      modelToggleFailed: "这次切换没有成功。",
+      srcBackend: "后端",
+      srcProbe: "探测缓存",
+      srcUsage: "用量",
+      srcSettings: "settings.yaml",
       effortScan: "一键同步模型与推理等级",
       effortScanHint: "扫描后端模型,逐个档位探测每个模型能接受的 reasoning_effort,只声明真正被接受的档位,写入 ~/.dsh/settings.yaml(自动备份),并把 Open WebUI 中已删除的模型从列表移除。重启 DSH 生效。",
       effortRescan: "强制重扫",
@@ -404,7 +466,7 @@ function createPanelInstance(opts) {
   var panel = document.createElement("div");
   if (mode === "overlay") panel.id = "dsh-owui-panel";
   panel.className = "ow-panel";
-  panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec" data-sec="status"></section><section class="ow-sec" data-sec="diag"></section><section class="ow-sec" data-sec="usage"></section><section class="ow-sec" data-sec="config"></section><section class="ow-sec" data-sec="log"></section></div>';
+  panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec" data-sec="status"></section><section class="ow-sec" data-sec="diag"></section><section class="ow-sec" data-sec="usage"></section><section class="ow-sec" data-sec="models"></section><section class="ow-sec" data-sec="config"></section><section class="ow-sec" data-sec="log"></section></div>';
   var tracked = [];
   function track(el, type, fn) {
     el.addEventListener(type, fn);
@@ -485,6 +547,7 @@ function createPanelInstance(opts) {
   var secDiag = panel.querySelector('[data-sec="diag"]');
   var secConfig = panel.querySelector('[data-sec="config"]');
   var secUsage = panel.querySelector('[data-sec="usage"]');
+  var secModels = panel.querySelector('[data-sec="models"]');
   var secLog = panel.querySelector('[data-sec="log"]');
   var secNotice = panel.querySelector(".ow-notice");
   if (mode === "overlay") {
@@ -567,6 +630,10 @@ function createPanelInstance(opts) {
   })();
   var range = "today";
   var usage = null;
+  var models = null;
+  var modelsErr = "";
+  var modelsAt = 0;
+  var modelsBusy = "";
   var usageAt = 0;
   var usageErr = "";
   var loadSeq = 0;
@@ -688,6 +755,121 @@ function createPanelInstance(opts) {
     }).catch(function(e) {
       recentErr = String(e && e.message || e || "request list unreachable");
       refreshUsage();
+    });
+  }
+  var modelsLoaded = false;
+  function loadModels(force) {
+    if (modelsLoaded && !force) return;
+    modelsLoaded = true;
+    api("models?range=today").then(function(r) {
+      if (!r || r.ok === false) {
+        modelsErr = r && r.message || "model list unreachable";
+        renderModelsRegion();
+        return;
+      }
+      models = r;
+      modelsErr = "";
+      modelsAt = Date.now();
+      renderModelsRegion();
+    }).catch(function(e) {
+      modelsErr = String(e && e.message || e || "model list unreachable");
+      renderModelsRegion();
+    });
+  }
+  function toggleModel(id, enabled) {
+    if (modelsBusy) return;
+    modelsBusy = id;
+    renderModelsRegion();
+    api("model-toggle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, enabled })
+    }).then(function(r) {
+      modelsBusy = "";
+      if (!r || r.ok === false) {
+        setBanner(r && r.message || t("modelToggleFailed"), "err");
+        renderModelsRegion();
+        safeRefresh();
+        return;
+      }
+      if (r.models) models = r.models;
+      setBanner(r.written ? enabled ? t("modelEnabled") : t("modelDisabled") : t("modelUnchanged"), r.written ? "ok" : "info");
+      renderModelsRegion();
+      safeRefresh();
+    }).catch(function(e) {
+      modelsBusy = "";
+      setBanner(String(e && e.message || e || t("modelToggleFailed")), "err");
+      renderModelsRegion();
+      safeRefresh();
+    });
+  }
+  function renderModelsRegion() {
+    var ae = document.activeElement;
+    if (ae && secModels.contains(ae) && ae.tagName === "INPUT") return;
+    var cfg = snap && snap.config || form || null;
+    var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
+    if (!cfgReady) {
+      secModels.innerHTML = secHead("models", t("models")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("saveFirst")) + "</p></div>";
+      return;
+    }
+    var data = models;
+    var body = "";
+    if (modelsErr) {
+      var staleMsg = modelsAt ? t("modelsStale").replace("{ago}", fmtDur(Date.now() - modelsAt)).replace("{reason}", modelsErr) : t("modelsUnreadable").replace("{reason}", modelsErr);
+      body += noteHtml(staleMsg, "warn");
+    } else if (!data) {
+      body += '<p class="ow-muted">' + esc(t("loading")) + "</p>";
+    }
+    if (data) {
+      var src = data.sources || {};
+      var failed = [];
+      if (src.models && src.models.ok === false) failed.push(t("srcBackend") + " (" + src.models.message + ")");
+      if (src.efforts && src.efforts.ok === false) failed.push(t("srcProbe") + " (" + src.efforts.message + ")");
+      if (src.usage && src.usage.ok === false) failed.push(t("srcUsage") + " (" + src.usage.message + ")");
+      if (src.settings && src.settings.ok === false) failed.push(t("srcSettings") + " (" + src.settings.message + ")");
+      if (failed.length) {
+        body += noteHtml(t("modelsPartial").replace("{0}", failed.join(", ")), "warn");
+      }
+      var rows = data.rows || [];
+      if (!rows.length) {
+        body += '<p class="ow-muted">' + esc(t("modelsNone")) + "</p>";
+      } else {
+        body += '<div class="ow-models">';
+        body += '<div class="ow-model-h"><span>' + esc(t("model")) + "</span><span>" + esc(t("context")) + "</span><span>" + esc(t("levels")) + "</span><span>" + esc(t("todayCalls")) + "</span><span></span></div>";
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          var lv;
+          if (r.levels === null || r.levels === void 0) lv = '<span class="ow-model-unknown">' + esc(t("levelsUnknown")) + "</span>";
+          else if (!r.levels.length) lv = '<span class="ow-model-none">' + esc(t("levelsNone")) + "</span>";
+          else lv = '<span class="ow-model-lv">' + r.levels.map(function(l) {
+            return esc(l);
+          }).join(" · ") + "</span>";
+          var ctx = r.contextLength === null || r.contextLength === void 0 ? '<span class="ow-model-unknown">' + esc(t("contextUnknown")) + "</span>" : fmtC(r.contextLength);
+          var usageCell = r.usageKnown ? fmtC(r.calls) : '<span class="ow-model-unknown">' + esc(t("noRecord")) + "</span>";
+          var busy2 = modelsBusy === r.id;
+          var btnLbl = r.disabled ? t("enable") : t("disable");
+          var btn2 = '<button type="button" class="ow-log-btn ow-model-btn' + (r.disabled ? " on" : "") + '" data-model-toggle="' + esc(r.id) + '" data-model-enable="' + (r.disabled ? "1" : "0") + '"' + (busy2 ? " disabled" : "") + ' title="' + esc(busy2 ? t("working") : r.disabled ? t("enableHint") : t("disableHint")) + '">' + esc(busy2 ? "…" : btnLbl) + "</button>";
+          var title = r.id;
+          if (r.ownedBy) title += " · " + r.ownedBy;
+          if (r.declared) title += " · " + t("declaredToDsh");
+          else if (!r.disabled) title += " · " + t("notDeclared");
+          body += '<div class="ow-model-row' + (r.disabled ? " ow-model-off" : "") + '"><span class="ow-model-nm" title="' + esc(title) + '">' + esc(r.name || r.id) + '</span><span class="ow-model-ctx">' + ctx + '</span><span class="ow-model-lvs">' + lv + '</span><span class="ow-model-calls">' + usageCell + '</span><span class="ow-model-act">' + btn2 + "</span></div>";
+        }
+        body += "</div>";
+        var stale = data.stale || [];
+        if (stale.length) {
+          body += '<p class="ow-muted ow-model-stale">' + esc(t("modelsStaleDecl").replace("{0}", stale.length).replace("{1}", stale.join(", "))) + "</p>";
+        }
+        var hint = t("modelsHint");
+        if (data.settingsPath) hint += " " + t("modelsSettingsPath").replace("{0}", data.settingsPath);
+        body += '<p class="ow-hint ow-model-foot">' + esc(hint) + "</p>";
+      }
+    }
+    secModels.innerHTML = secHead("models", t("models")) + '<div class="ow-card ow-models-card">' + body + "</div>";
+    secModels.querySelectorAll("button[data-model-toggle]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        toggleModel(b.getAttribute("data-model-toggle"), b.getAttribute("data-model-enable") === "1");
+      });
     });
   }
   var prices = null;
@@ -1374,6 +1556,7 @@ function createPanelInstance(opts) {
     renderStatusRegion();
     renderDiagRegion();
     renderUsageRegion();
+    renderModelsRegion();
     renderLogRegion();
   }
   function renderAll() {
@@ -1383,6 +1566,7 @@ function createPanelInstance(opts) {
     renderDiagRegion();
     renderConfigRegion();
     renderUsageRegion();
+    renderModelsRegion();
     renderLogRegion();
   }
   var ICONS = {
@@ -1391,6 +1575,7 @@ function createPanelInstance(opts) {
     "bolt": '<path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11" />',
     "chart-bar": '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6" /><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10" /><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14" /><path d="M4 20h14" />',
     "copy": '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />',
+    "cpu": '<path d="M5 5m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z" /><path d="M9 9h6v6h-6z" /><path d="M3 10h2" /><path d="M3 14h2" /><path d="M10 3v2" /><path d="M14 3v2" /><path d="M21 10h-2" /><path d="M21 14h-2" /><path d="M14 21v-2" /><path d="M10 21v-2" />',
     "device-floppy": '<path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2" /><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M14 4l0 4l-6 0l0 -4" />',
     "download": '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" />',
     "file-text": '<path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2" /><path d="M9 9l1 0" /><path d="M9 13l6 0" /><path d="M9 17l6 0" />',
@@ -1406,8 +1591,8 @@ function createPanelInstance(opts) {
     if (!body) return "";
     return '<svg class="ow-ic' + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
   }
-  var SEC_COLOR = { status: "#60a5fa", config: "#a78bfa", usage: "#34d399", log: "#fbbf24" };
-  var SEC_ICON = { status: "activity", config: "settings", usage: "chart-bar", log: "file-text" };
+  var SEC_COLOR = { status: "#60a5fa", config: "#a78bfa", usage: "#34d399", models: "#f472b6", log: "#fbbf24" };
+  var SEC_ICON = { status: "activity", config: "settings", usage: "chart-bar", models: "cpu", log: "file-text" };
   var BAR_COLORS = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#22d3ee"];
   var STAT_COLORS = { calls: "#60a5fa", inTok: "#34d399", outTok: "#f472b6", cached: "#a78bfa", cacheHit: "#a78bfa", latency: "#94a3b8", ttft: "#22d3ee", reasoning: "#c084fc", errs: "#f87171", est: "#fb923c", cost: "#fbbf24" };
   function secHead(key, label) {
@@ -1485,7 +1670,9 @@ function createPanelInstance(opts) {
   function usageTick() {
     if (destroyed || document.hidden || !panel.classList.contains("open")) return;
     var cfg = snap && snap.config || form || {};
-    if (String(cfg.baseUrl || "").trim()) loadUsage();
+    if (!String(cfg.baseUrl || "").trim()) return;
+    loadUsage();
+    loadModels(false);
   }
   timers.push(setInterval(function() {
     if (destroyed || document.hidden || !panel.classList.contains("open")) return;

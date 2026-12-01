@@ -144,8 +144,16 @@ test('renderUsageRegion keeps the honesty notes in their own buffer', () => {
     src.includes("'<div class=\"ow-tabs\">' + tabs + '</div>' + notes + body"),
     'the usage card must render `notes` before `body` - appending notes to body loses them',
   )
+  // Scoped to renderUsageRegion: other regions build `body` once and have no wholesale
+  // replacement, so for them `body += noteHtml` is correct. The rule this pins is local
+  // to the one function whose stats block overwrites `body`.
+  const start = src.indexOf('function renderUsageRegion()')
+  assert.ok(start !== -1, 'renderUsageRegion must exist')
+  const end = src.indexOf('\n  function refreshUsage()', start)
+  assert.ok(end > start, 'renderUsageRegion must end where refreshUsage begins')
+  const fn = src.slice(start, end)
   assert.equal(
-    /body\s*\+=\s*noteHtml/.test(src),
+    /body\s*\+=\s*noteHtml/.test(fn),
     false,
     'notes must not be appended to body: the stats block replaces body and silently drops them',
   )

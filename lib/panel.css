@@ -649,6 +649,51 @@
 .ow-panel .ow-trend-gaps { margin: 6px 0 0; }
 .ow-panel .ow-trend-note { margin: 12px 2px 14px; }
 
+/* ---- model table ----
+ * Five columns in a 468px overlay: the name takes the slack, the three facts stay
+ * fixed-width so their columns line up down the list, and the action button is last.
+ * Tabular numerals keep the token/call counts from jittering as they change. */
+.ow-panel .ow-models { display: flex; flex-direction: column; }
+.ow-panel .ow-model-h,
+.ow-panel .ow-model-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px minmax(0, 74px) 54px auto;
+  align-items: center; gap: 8px;
+}
+.ow-panel .ow-model-h {
+  padding: 0 2px 6px; font-size: 10px; letter-spacing: .02em; text-transform: uppercase;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+}
+.ow-panel .ow-model-row {
+  padding: 6px 2px; font-size: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .16));
+  font-variant-numeric: tabular-nums;
+}
+.ow-panel .ow-model-nm {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* A switched-off model is dimmed but still readable: it is a state, not an error. */
+.ow-panel .ow-model-off .ow-model-nm { color: var(--dsw-alias-label-secondary, #9ca3af); }
+.ow-panel .ow-model-ctx,
+.ow-panel .ow-model-calls { text-align: right; color: var(--dsw-alias-label-secondary, #9ca3af); }
+.ow-panel .ow-model-lvs {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px;
+}
+.ow-panel .ow-model-lv { color: var(--dsw-alias-state-success-primary, #34d399); }
+/* "not probed" and "accepts none" are different answers, so they are different
+ * colours: unknown is neutral, a confirmed refusal is a warning. */
+.ow-panel .ow-model-unknown { color: var(--dsw-alias-label-secondary, #9ca3af); font-style: italic; }
+.ow-panel .ow-model-none { color: var(--dsw-alias-state-warn-primary, #fbbf24); }
+.ow-panel .ow-model-act { display: flex; justify-content: flex-end; }
+.ow-panel .ow-model-btn { white-space: nowrap; }
+.ow-panel .ow-model-btn[disabled] { opacity: .55; cursor: default; }
+/* An "Enable" button on a disabled row is the primary action available there. */
+.ow-panel .ow-model-btn.on { color: var(--dsw-alias-state-success-primary, #34d399); }
+.ow-panel .ow-model-stale { margin: 10px 2px 0; }
+.ow-panel .ow-model-foot { margin: 8px 2px 0; }
+.ow-panel .ow-models-card { padding-top: 10px; }
+
 /* ---- scrollbars (panel-wide) ---- */
 .ow-panel ::-webkit-scrollbar { width: 10px; height: 10px; }
 .ow-panel ::-webkit-scrollbar-track { background: transparent; }

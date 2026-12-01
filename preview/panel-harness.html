@@ -16,6 +16,8 @@
 const state = {
   usage: null,
   recent: null,
+  models: null,
+  modelsErr: '',
   config: { baseUrl: 'https://chat.example.com', host: '127.0.0.1', port: 8000, autoStart: true, retentionDays: 365, chat2apiDir: '' },
   runtimeStatus: { state: 'running' },
   diagnostics: { python: 'ok', deps: 'ok' },
@@ -32,6 +34,8 @@ try {
   if (q.get('rowOverrides')) state.rowOverrides = JSON.parse(q.get('rowOverrides'))
   if (q.get('usage')) state.usage = JSON.parse(q.get('usage'))
   if (q.get('recent')) state.recent = JSON.parse(q.get('recent'))
+  if (q.get('models')) state.models = JSON.parse(q.get('models'))
+  if (q.get('modelsErr')) state.modelsErr = q.get('modelsErr')
 } catch (e) { /* ignore a malformed preset */ }
 
 const realFetch = window.fetch
@@ -52,6 +56,33 @@ window.fetch = async (url, opts) => {
     return json(state.usage)
   }
   if (u.includes('/api/prices')) return json({ prices: {}, currency: '¥' })
+  // The model page's single read: three sources joined host-side. Answering it with a
+  // preset lets the table be rendered without a backend, a usage DB or a settings file.
+  if (u.includes('/api/models')) {
+    if (state.modelsErr) return json({ ok: false, message: state.modelsErr })
+    return json(state.models || {
+      ok: true,
+      rows: [],
+      currency: '¥',
+      sources: { models: { ok: true }, efforts: { ok: true }, usage: { ok: true }, settings: { ok: true, path: '/home/.dsh/settings.yaml' } },
+      stale: [],
+      settingsPath: '/home/.dsh/settings.yaml',
+      disabled: [],
+    })
+  }
+  // The toggle answers with the whole re-read, exactly like the host, so the harness
+  // exercises the same "replace the table with what the host just returned" path.
+  if (u.includes('/api/model-toggle')) {
+    if (state.modelsErr) return json({ ok: false, message: state.modelsErr })
+    const body = opts && opts.body ? JSON.parse(opts.body) : {}
+    window.__toggles = window.__toggles || []
+    window.__toggles.push(body)
+    const base = state.models || { rows: [], sources: {}, stale: [], settingsPath: '' }
+    const rows = (base.rows || []).map((r) => r.id === body.id ? Object.assign({}, r, { disabled: !body.enabled, declared: !!body.enabled }) : r)
+    const next = Object.assign({}, base, { rows, disabled: body.enabled ? (base.disabled || []).filter((m) => m !== body.id) : (base.disabled || []).concat([body.id]) })
+    state.models = next
+    return json({ ok: true, written: true, backup: null, models: next })
+  }
   if (u.includes('/api/config')) {
     // Mimic the host: keys the settings row owns are refused and named back.
     const refused = Object.keys(state.rowOverrides)
@@ -72,6 +103,20 @@ window.__openDetail = () => {
   d.open = true
   return true
 }
+// The model table renders from its own read, which lands after the first status poll.
+window.__modelsText = () => {
+  const s = document.querySelector('#mount [data-sec="models"]')
+  return s ? s.innerText.replace(/\s+/g, ' ').trim() : null
+}
+window.__modelRows = () => Array.from(document.querySelectorAll('#mount .ow-model-row')).map((r) => ({
+  name: (r.querySelector('.ow-model-nm') || {}).innerText || '',
+  ctx: (r.querySelector('.ow-model-ctx') || {}).innerText || '',
+  levels: (r.querySelector('.ow-model-lvs') || {}).innerText || '',
+  calls: (r.querySelector('.ow-model-calls') || {}).innerText || '',
+  btn: (r.querySelector('.ow-model-btn') || {}).innerText || '',
+  disabled: r.classList.contains('ow-model-off'),
+  btnDisabled: !!(r.querySelector('.ow-model-btn') || {}).disabled,
+}))
 window.__ready = true
 </script>
 </body>
