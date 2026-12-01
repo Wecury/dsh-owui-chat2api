@@ -48,6 +48,10 @@ DeepSeek Harness (or any OpenAI-compatible client)
   unfold it — and export exactly what you see as CSV with the currency in the
   header, `interrupted` instead of a misleading `0`, and formula-injection
   neutralised so a hostile model name cannot execute in a spreadsheet
+- 📈 Daily trend: tokens per day for the selected range, drawn from the proxy's
+  own `daily` series — a day with no recorded calls is a hatched gap, never a
+  zero-height bar, because "nothing was recorded" and "no traffic" are different
+  facts; one day alone is not a curve and says so instead of drawing a point
 - 🔌 Plugin settings row: `chat2apiDir`, `baseUrl`, `host`, `port` and
   `autoStart` are editable from DSH's Settings > Plugins form; a field set there
   wins over the panel, which shows it locked instead of silently discarding edits

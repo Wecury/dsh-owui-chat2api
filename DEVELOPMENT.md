@@ -186,7 +186,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 测试
 
-- `npm test`（即 `node --test "test/*.test.js"`）——十二个文件：
+- `npm test`（即 `node --test "test/*.test.js"`）——十三个文件：
   - `test/settings-patch.test.js`：`lib/settings-patch.js` 的全部行为——effort 块的
     插入位置与缩进、**按验证档位生成映射**（只写后端接受的档位）、**漂移映射的
     就地修复**（去掉被拒档位、补上缺失档位、保留重命名拼写如 `max: ultra`）、
@@ -242,6 +242,13 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     range 原样转发、未知 range 不被默认成 today、`range=recent` 的 `limit` 真的转发
     而聚合 range 不转发、每行成本按价格表算出且未定价模型列进 `unpriced`、跨站 403、
     上游不可达时是 `ok:false` + 原因而不是一份零填充的汇总。
+  - `test/trend-view.test.js`：`trendSeries()`——把代理的 `daily` 变成可画的序列。
+    代理只返回**有行的日子**，所以缺席的日子是不在数组里而不是以 0 出现；把缺口补成
+    0 会画出一条从未发生过的低谷（"没记录"和"没流量"是两件事），所以缺口变成显式的
+    空槽并单独计数。另钉住：一天不是曲线（`insufficient`）、有调用无 token 是第三种
+    状态（`zero`）、窗口按最近 `maxBars` 天截断且截掉的是老的那一端、乱序输入会排序、
+    坏日期行被丢掉而不是让图表崩掉。还有一条渲染层回归断言：画图必须经过
+    `trendSeries()` 且必须输出 `ow-trend-gap`，不许自己把 `daily` 直接映射成柱子。
 - `python -m unittest discover -s test/python -t .` —— 42 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`

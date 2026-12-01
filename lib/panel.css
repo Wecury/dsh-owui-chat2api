@@ -612,6 +612,43 @@
 /* one-line caveat under the stats grid (e.g. "backend does not report cache") */
 .ow-panel .ow-cache-note { margin: -8px 2px 12px; font-size: 11px; line-height: 1.5; }
 
+/* ---- daily trend ----
+ * Pure CSS bars: each slot is a fixed-width column and the fill's height is a
+ * percentage of the tallest day. A day with no recorded rows gets a hatched slot
+ * instead of a zero-height bar, so "nothing was recorded" cannot be misread as
+ * "no traffic" - the two look deliberately different. */
+.ow-panel .ow-trend { margin: 14px 0 16px; }
+.ow-panel .ow-trend-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.ow-panel .ow-trend-h .ow-hint { margin: 0; flex: 1 1 auto; text-align: right; }
+.ow-panel .ow-trend-plot { display: flex; align-items: flex-end; gap: 3px; height: 64px; }
+.ow-panel .ow-trend-bar {
+  position: relative; flex: 1 1 0; min-width: 3px; height: 100%;
+  display: flex; align-items: flex-end; border-radius: 2px;
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 10%, transparent);
+}
+.ow-panel .ow-trend-fill {
+  width: 100%; border-radius: 2px;
+  background: linear-gradient(180deg, var(--dsw-alias-state-success-primary, #34d399), color-mix(in srgb, var(--dsw-alias-state-success-primary, #34d399) 55%, transparent));
+  transition: height .2s ease;
+}
+.ow-panel .ow-trend-bar:hover .ow-trend-fill { filter: brightness(1.15); }
+/* A gap is drawn as a diagonal hatch: visibly "there is a slot here", visibly not
+ * a measurement. A dotted border alone disappears at 3px wide. */
+.ow-panel .ow-trend-gap {
+  height: 100%;
+  background: repeating-linear-gradient(135deg,
+    color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 22%, transparent) 0 2px,
+    transparent 2px 5px);
+  border: none;
+}
+.ow-panel .ow-trend-axis {
+  display: flex; justify-content: space-between; margin-top: 5px;
+  font-size: 10px; font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+}
+.ow-panel .ow-trend-gaps { margin: 6px 0 0; }
+.ow-panel .ow-trend-note { margin: 12px 2px 14px; }
+
 /* ---- scrollbars (panel-wide) ---- */
 .ow-panel ::-webkit-scrollbar { width: 10px; height: 10px; }
 .ow-panel ::-webkit-scrollbar-track { background: transparent; }
