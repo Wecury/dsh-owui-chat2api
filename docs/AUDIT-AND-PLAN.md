@@ -222,6 +222,26 @@ DEVELOPMENT.md 的「代理自己的入站门禁」一节。**配额仍未做**�
 回归测试见 `test/python/test_guard.py`（浏览器来源拒绝/放行、Referer 单独出现、
 非浏览器无需标记）与 `test/python/test_proxy_http.py`（真实 HTTP 下的普通客户端 POST）。
 
+**P3 补丁（2026-12-02）**：
+
+- **DNS rebinding**：`_own_origins()` 原先把 `Host` 头推导出的 origin 并进白名单，
+  任意攻击者域名访问 `127.0.0.1:8000` 时会被当成"自己"，来源门禁形同虚设；且结果按
+  server 缓存，首个请求的 Host 会污染整台进程。现在 `origins_for_request(host, port)`
+  只认绑定地址与显式 `own_origins`，`Host` 头不再作为证据（`origins_for_host_header`、
+  `host_key` 已删除）。代价是"用另一个域名反代到本机"默认被拒——这是安全默认，
+  真要反代就用 `--own-origin` 显式声明。回归见 `test_guard.py` 的
+  `test_the_origin_set_ignores_dns_rebinding` 与
+  `test_a_rebound_host_cannot_open_the_gate`。
+- **面板信息架构**：原先把 status/diag/usage/models/guide/config/log 七块竖着堆在
+  468px 侧栏里，整页 2296px，找"模型"要先滚过接入和配置。现在改成**总览 + 子页**：
+  总览只放状态、今日四个数字和五扇门（用量/模型/接入/配置/日志），每扇门是一整块
+  可点区域；子页顶部只有返回键和标题。模型页把同步按钮放到表格旁边、表格从五列
+  网格改成"名称 + 操作 / 标签行"，接入页的三种片段改成 tab 切换、端点表折叠，配置
+  页去掉与模型无关的同步按钮。同一份 mock 数据下：总览 377px（首屏可见全部入口）、
+  模型 361px、接入 431px、用量 375px、配置 628px、日志 96px；改版前整页 2296px，
+  其中接入 906px、配置 721px。
+
+
 ---
 
 ## 七、建议的下一步

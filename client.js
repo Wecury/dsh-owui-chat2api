@@ -114,6 +114,24 @@ function createPanelInstance(opts) {
       noRecord: "no record",
       declaredToDsh: "declared to DSH",
       notDeclared: "not declared to DSH yet",
+      // The overview and its doors. `back` is the label of the one control that
+      // leaves a sub-page, so it is also what a screen reader announces.
+      back: "Back",
+      home: "Overview",
+      usageSub: "Calls, tokens, cost and trend",
+      modelsSub: "What the backend serves and what DSH knows",
+      modelsCount: "{0} models",
+      modelsUnit: "models",
+      undeclaredN: "{0} not declared",
+      allDeclared: "all declared",
+      notConfigured: "Not configured yet",
+      autoStartOn: "autostart on",
+      autoStartOff: "autostart off",
+      logLines: "{0} lines",
+      rangeLbl: "Range:",
+      declared: "declared",
+      notDeclaredChip: "not declared",
+      disabledChip: "disabled",
       enable: "Enable",
       disable: "Disable",
       working: "Working…",
@@ -140,6 +158,7 @@ function createPanelInstance(opts) {
       epModels: "the models this proxy will forward",
       epUsage: "the numbers on this page",
       epHealth: "is it up",
+      endpoints: "Endpoints",
       snipCurl: "curl",
       snipCurlAnthropic: "curl (Anthropic)",
       snipDsh: "DSH provider",
@@ -147,6 +166,7 @@ function createPanelInstance(opts) {
       effortScanHint: "Discovers models through the proxy, probes every reasoning level, and declares only the levels each model accepts into ~/.dsh/settings.yaml (backed up first). Also drops models deleted in Open WebUI. Restart DSH to apply.",
       effortRescan: "Force re-scan",
       effortRescanHint: "Ignore cached probe results and re-probe every model - use after the backend gains or renames models.",
+      effortScanHintShort: "Probes each reasoning level and declares only what the backend accepts - writes ~/.dsh/settings.yaml, after a backup.",
       effortScanPatched: "Patched:",
       effortScanAlready: "already:",
       effortScanSkipped: "not in a matched provider:",
@@ -313,6 +333,22 @@ function createPanelInstance(opts) {
       noRecord: "无记录",
       declaredToDsh: "已声明给 DSH",
       notDeclared: "尚未声明给 DSH",
+      back: "返回",
+      home: "总览",
+      usageSub: "调用、Token、成本与趋势",
+      modelsSub: "后端提供什么、DSH 知道什么",
+      modelsCount: "{0} 个模型",
+      modelsUnit: "个模型",
+      undeclaredN: "{0} 个未声明",
+      allDeclared: "全部已声明",
+      notConfigured: "尚未配置后端",
+      autoStartOn: "自动启动已开",
+      autoStartOff: "自动启动已关",
+      logLines: "{0} 行",
+      rangeLbl: "范围:",
+      declared: "已声明",
+      notDeclaredChip: "未声明",
+      disabledChip: "已停用",
       enable: "启用",
       disable: "禁用",
       working: "处理中…",
@@ -346,6 +382,8 @@ function createPanelInstance(opts) {
       effortScanHint: "扫描后端模型,逐个档位探测每个模型能接受的 reasoning_effort,只声明真正被接受的档位,写入 ~/.dsh/settings.yaml(自动备份),并把 Open WebUI 中已删除的模型从列表移除。重启 DSH 生效。",
       effortRescan: "强制重扫",
       effortRescanHint: "忽略缓存,重新探测所有模型 - 后端新增或改名模型后使用。",
+      effortScanHintShort: "逐个探测可用档位,只声明后端真正接受的 - 写入 ~/.dsh/settings.yaml(先备份)。",
+      endpoints: "端点",
       effortScanPatched: "已写入:",
       effortScanAlready: "已有:",
       effortScanSkipped: "不在匹配的 provider 列表:",
@@ -503,7 +541,7 @@ function createPanelInstance(opts) {
   var panel = document.createElement("div");
   if (mode === "overlay") panel.id = "dsh-owui-panel";
   panel.className = "ow-panel";
-  panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec" data-sec="status"></section><section class="ow-sec" data-sec="diag"></section><section class="ow-sec" data-sec="usage"></section><section class="ow-sec" data-sec="models"></section><section class="ow-sec" data-sec="guide"></section><section class="ow-sec" data-sec="config"></section><section class="ow-sec" data-sec="log"></section></div>';
+  panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec ow-home" data-sec="home"></section><section class="ow-sec" data-sec="usage" hidden></section><section class="ow-sec" data-sec="models" hidden></section><section class="ow-sec" data-sec="guide" hidden></section><section class="ow-sec" data-sec="config" hidden></section><section class="ow-sec" data-sec="log" hidden></section></div>';
   var tracked = [];
   function track(el, type, fn) {
     el.addEventListener(type, fn);
@@ -580,14 +618,50 @@ function createPanelInstance(opts) {
       shellObserver = null;
     }
   }
-  var secStatus = panel.querySelector('[data-sec="status"]');
-  var secDiag = panel.querySelector('[data-sec="diag"]');
+  var secHome = panel.querySelector('[data-sec="home"]');
   var secConfig = panel.querySelector('[data-sec="config"]');
   var secUsage = panel.querySelector('[data-sec="usage"]');
   var secModels = panel.querySelector('[data-sec="models"]');
   var secGuide = panel.querySelector('[data-sec="guide"]');
   var secLog = panel.querySelector('[data-sec="log"]');
   var secNotice = panel.querySelector(".ow-notice");
+  var view = "home";
+  var VIEW_SEC = { home: secHome, usage: secUsage, models: secModels, guide: secGuide, config: secConfig, log: secLog };
+  function applyView() {
+    for (var k in VIEW_SEC) {
+      if (!VIEW_SEC[k]) continue;
+      if (k === view) VIEW_SEC[k].removeAttribute("hidden");
+      else VIEW_SEC[k].setAttribute("hidden", "");
+    }
+    panel.setAttribute("data-view", view);
+  }
+  function scrollPanelTop() {
+    try {
+      var el = panel.parentElement;
+      while (el && el !== document.body) {
+        if (el.scrollHeight > el.clientHeight + 24) {
+          el.scrollTop = 0;
+          return;
+        }
+        el = el.parentElement;
+      }
+    } catch (e) {
+    }
+  }
+  function navTo(next) {
+    if (next !== view && VIEW_SEC[next]) {
+      view = next;
+      renderAll();
+      scrollPanelTop();
+    }
+  }
+  track(panel, "click", function(e) {
+    var tgt = e.target;
+    var nav = tgt && tgt.closest ? tgt.closest("[data-view],[data-back]") : null;
+    if (!nav) return;
+    if (nav.hasAttribute("data-back")) navTo("home");
+    else navTo(nav.getAttribute("data-view"));
+  });
   if (mode === "overlay") {
     track(btn, "click", function() {
       var willOpen = !panel.classList.contains("open");
@@ -849,11 +923,13 @@ function createPanelInstance(opts) {
     var cfg = snap && snap.config || form || null;
     var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
     if (!cfgReady) {
-      secModels.innerHTML = secHead("models", t("models")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("saveFirst")) + "</p></div>";
+      secModels.innerHTML = viewHead("models", t("models")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("saveFirst")) + "</p></div>";
       return;
     }
     var data = models;
+    var rows = data && data.rows || [];
     var body = "";
+    body += '<div class="ow-models-top"><div class="ow-models-k"><b>' + esc(data ? String(rows.length) : "—") + "</b><span>" + esc(t("modelsUnit")) + '</span></div><div class="ow-flex ow-gap"><button class="ow-btn" data-effort-scan="1" type="button"' + (busy ? " disabled" : "") + ">" + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '"' + (busy ? " disabled" : "") + ">" + ic("bolt") + esc(t("effortRescan")) + '</button></div></div><p class="ow-hint ow-models-hint" title="' + esc(t("effortScanHint")) + '">' + esc(t("effortScanHintShort")) + "</p>";
     if (modelsErr) {
       var staleMsg = modelsAt ? t("modelsStale").replace("{ago}", fmtDur(Date.now() - modelsAt)).replace("{reason}", modelsErr) : t("modelsUnreadable").replace("{reason}", modelsErr);
       body += noteHtml(staleMsg, "warn");
@@ -870,12 +946,10 @@ function createPanelInstance(opts) {
       if (failed.length) {
         body += noteHtml(t("modelsPartial").replace("{0}", failed.join(", ")), "warn");
       }
-      var rows = data.rows || [];
       if (!rows.length) {
         body += '<p class="ow-muted">' + esc(t("modelsNone")) + "</p>";
       } else {
         body += '<div class="ow-models">';
-        body += '<div class="ow-model-h"><span>' + esc(t("model")) + "</span><span>" + esc(t("context")) + "</span><span>" + esc(t("levels")) + "</span><span>" + esc(t("todayCalls")) + "</span><span></span></div>";
         for (var i = 0; i < rows.length; i++) {
           var r = rows[i];
           var lv;
@@ -886,14 +960,14 @@ function createPanelInstance(opts) {
           }).join(" · ") + "</span>";
           var ctx = r.contextLength === null || r.contextLength === void 0 ? '<span class="ow-model-unknown">' + esc(t("contextUnknown")) + "</span>" : fmtC(r.contextLength);
           var usageCell = r.usageKnown ? fmtC(r.calls) : '<span class="ow-model-unknown">' + esc(t("noRecord")) + "</span>";
-          var busy2 = modelsBusy === r.id;
+          var busyRow = modelsBusy === r.id;
           var btnLbl = r.disabled ? t("enable") : t("disable");
-          var btn2 = '<button type="button" class="ow-log-btn ow-model-btn' + (r.disabled ? " on" : "") + '" data-model-toggle="' + esc(r.id) + '" data-model-enable="' + (r.disabled ? "1" : "0") + '"' + (busy2 ? " disabled" : "") + ' title="' + esc(busy2 ? t("working") : r.disabled ? t("enableHint") : t("disableHint")) + '">' + esc(busy2 ? "…" : btnLbl) + "</button>";
+          var btn2 = '<button type="button" class="ow-log-btn ow-model-btn' + (r.disabled ? " on" : "") + '" data-model-toggle="' + esc(r.id) + '" data-model-enable="' + (r.disabled ? "1" : "0") + '"' + (busyRow ? " disabled" : "") + ' title="' + esc(busyRow ? t("working") : r.disabled ? t("enableHint") : t("disableHint")) + '">' + esc(busyRow ? "…" : btnLbl) + "</button>";
           var title = r.id;
           if (r.ownedBy) title += " · " + r.ownedBy;
           if (r.declared) title += " · " + t("declaredToDsh");
           else if (!r.disabled) title += " · " + t("notDeclared");
-          body += '<div class="ow-model-row' + (r.disabled ? " ow-model-off" : "") + '"><span class="ow-model-nm" title="' + esc(title) + '">' + esc(r.name || r.id) + '</span><span class="ow-model-ctx">' + ctx + '</span><span class="ow-model-lvs">' + lv + '</span><span class="ow-model-calls">' + usageCell + '</span><span class="ow-model-act">' + btn2 + "</span></div>";
+          body += '<div class="ow-mrow' + (r.disabled ? " off" : "") + '"><div class="ow-mrow-top"><span class="ow-mrow-nm" title="' + esc(title) + '">' + esc(r.name || r.id) + "</span>" + btn2 + '</div><div class="ow-mrow-tags"><span class="ow-chip ' + (r.declared ? "ok" : "warn") + '">' + esc(r.declared ? t("declared") : t("notDeclaredChip")) + "</span>" + (r.disabled ? '<span class="ow-chip warn">' + esc(t("disabledChip")) + "</span>" : "") + '<span class="ow-chip">' + esc(t("context")) + " " + ctx + '</span><span class="ow-chip">' + esc(t("levels")) + " " + lv + '</span><span class="ow-chip">' + esc(t("todayCalls")) + " " + usageCell + "</span></div></div>";
         }
         body += "</div>";
         var stale = data.stale || [];
@@ -905,20 +979,29 @@ function createPanelInstance(opts) {
         body += '<p class="ow-hint ow-model-foot">' + esc(hint) + "</p>";
       }
     }
-    secModels.innerHTML = secHead("models", t("models")) + '<div class="ow-card ow-models-card">' + body + "</div>";
+    secModels.innerHTML = viewHead("models", t("models")) + '<div class="ow-card ow-models-card">' + body + "</div>";
     secModels.querySelectorAll("button[data-model-toggle]").forEach(function(b) {
       b.addEventListener("click", function() {
         toggleModel(b.getAttribute("data-model-toggle"), b.getAttribute("data-model-enable") === "1");
       });
     });
+    var es = secModels.querySelector('[data-effort-scan="1"]');
+    if (es) es.addEventListener("click", function() {
+      doEffortScan(false);
+    });
+    var esf = secModels.querySelector('[data-effort-force="1"]');
+    if (esf) esf.addEventListener("click", function() {
+      doEffortScan(true);
+    });
   }
+  var guideSnip = 0;
   function renderGuideRegion() {
     var ae = document.activeElement;
     if (ae && secGuide.contains(ae) && ae.tagName === "INPUT") return;
     var cfg = snap && snap.config || form || null;
     var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
     if (!cfgReady) {
-      secGuide.innerHTML = secHead("guide", t("guide")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("saveFirst")) + "</p></div>";
+      secGuide.innerHTML = viewHead("guide", t("guide")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("saveFirst")) + "</p></div>";
       return;
     }
     var ids = [];
@@ -938,23 +1021,35 @@ function createPanelInstance(opts) {
       if (g.warnings[w].id === "no-auth") body += noteHtml(t("guideNoAuth"), "info");
     }
     if (!ids.length) body += noteHtml(t("guideNoModels"), "info");
-    body += '<div class="ow-guide-eps">';
+    var eps = "";
     for (var e = 0; e < g.endpoints.length; e++) {
       var ep = g.endpoints[e];
-      body += '<div class="ow-guide-ep"><span class="ow-guide-m">' + esc(ep.method) + '</span><span class="ow-guide-p">' + esc(ep.path) + '</span><span class="ow-guide-w">' + esc(t(ep.what)) + (ep.note ? " · " + esc(t(ep.note)) : "") + "</span></div>";
+      eps += '<div class="ow-guide-ep"><span class="ow-guide-m">' + esc(ep.method) + '</span><span class="ow-guide-p">' + esc(ep.path) + '</span><span class="ow-guide-w">' + esc(t(ep.what)) + (ep.note ? " · " + esc(t(ep.note)) : "") + "</span></div>";
     }
-    body += "</div>";
-    for (var s = 0; s < g.snippets.length; s++) {
-      var sn = g.snippets[s];
-      body += '<div class="ow-guide-snip"><div class="ow-guide-snip-h"><span>' + esc(t(sn.title)) + '</span><button type="button" class="ow-log-btn" data-guide-copy="' + esc(sn.body) + '" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></div><pre class="ow-guide-code">' + esc(sn.body) + "</pre></div>";
+    body += '<details class="ow-guide-more"><summary>' + esc(t("endpoints")) + '<span class="ow-guide-n">' + String(g.endpoints.length) + '</span></summary><div class="ow-guide-eps">' + eps + "</div></details>";
+    var snips = g.snippets || [];
+    if (snips.length) {
+      if (guideSnip >= snips.length) guideSnip = 0;
+      var tabs = '<div class="ow-snip-tabs">';
+      for (var s = 0; s < snips.length; s++) {
+        tabs += '<button type="button" class="ow-snip-tab' + (s === guideSnip ? " on" : "") + '" data-snip="' + s + '">' + esc(t(snips[s].title)) + "</button>";
+      }
+      var sn = snips[guideSnip];
+      body += tabs + '</div><div class="ow-guide-snip"><div class="ow-guide-snip-h"><span>' + esc(t(sn.title)) + '</span><button type="button" class="ow-log-btn" data-guide-copy="' + esc(sn.body) + '" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></div><pre class="ow-guide-code">' + esc(sn.body) + "</pre></div>";
     }
     body += '<p class="ow-hint ow-guide-foot">' + esc(t("guideFoot")) + "</p>";
-    secGuide.innerHTML = secHead("guide", t("guide")) + '<div class="ow-card ow-guide-card">' + body + "</div>";
+    secGuide.innerHTML = viewHead("guide", t("guide")) + '<div class="ow-card ow-guide-card">' + body + "</div>";
     secGuide.querySelectorAll("button[data-guide-copy]").forEach(function(b) {
       b.addEventListener("click", function() {
         copyText(b.getAttribute("data-guide-copy"));
         setBanner(t("copied"), "ok");
         safeRefresh();
+      });
+    });
+    secGuide.querySelectorAll("button[data-snip]").forEach(function(b) {
+      b.addEventListener("click", function() {
+        guideSnip = Number(b.getAttribute("data-snip")) || 0;
+        renderGuideRegion();
       });
     });
   }
@@ -1182,26 +1277,83 @@ function createPanelInstance(opts) {
   function whyLine(reason) {
     return reason ? '<div class="ow-block-reason">' + esc(reason) + "</div>" : "";
   }
-  function renderStatusRegion() {
+  function viewHead(key, label) {
+    return '<div class="ow-subh"><button type="button" class="ow-back" data-back="1" aria-label="' + esc(t("back")) + '" title="' + esc(t("back")) + '">' + ic("chevron-left") + "</button>" + secHead(key, label) + "</div>";
+  }
+  function tile(viewName, iconKey, color, title, sub) {
+    return '<button type="button" class="ow-tile" data-view="' + viewName + '" style="--ow-tc:' + color + '"><span class="ow-tile-ic">' + ic(iconKey) + '</span><span class="ow-tile-tx"><b>' + esc(title) + "</b><small>" + esc(sub) + '</small></span><span class="ow-tile-go">' + ic("chevron-right") + "</span></button>";
+  }
+  function cfgOf() {
+    return snap && snap.config || form || null;
+  }
+  function homeStatsHtml() {
+    if (range !== "today" || !usage || !usage.summary) return "";
+    var s = usage.summary;
+    var chips = [
+      [t("calls"), fmtC(s.calls)],
+      [t("inTok"), fmtC(s.in_tokens)],
+      [t("outTok"), fmtC(s.out_tokens)]
+    ];
+    if (usage.priced && typeof s.cost === "number") {
+      chips.push([t("cost"), (usage.currency || "¥") + " " + fmtMoney(s.cost)]);
+    }
+    var out = '<div class="ow-kpis">';
+    for (var i = 0; i < chips.length; i++) {
+      out += '<div class="ow-kpi"><b>' + esc(chips[i][1]) + "</b><span>" + esc(chips[i][0]) + "</span></div>";
+    }
+    return out + "</div>";
+  }
+  function diagStrip() {
+    var d = snap && snap.diagnostics || null;
+    if (!d || !d.python) return "";
+    var ok = d.python === "ok" && d.deps === "ok";
+    if (ok) return "";
+    var di = snap && snap.depsInstall || null;
+    var installing = !!(di && di.running);
+    var diagLbl = { ok: t("ok"), missing: t("missing"), unknown: t("unknown") };
+    var realPath = d.pythonPath && !/^(python|python3|py)(\.exe)?$/i.test(d.pythonPath);
+    var progress = installing ? noteHtml(t("installDepsRunning") + (di && di.step ? " " + t("installDepsStep") + " " + di.step : ""), "info") : "";
+    var installWhy = whyAction("install-deps", { busy, installing, pythonOk: d.python === "ok" }, t);
+    var installBtn = d.python === "ok" ? '<button class="ow-btn" data-install-deps="1" type="button"' + whyAttr(installWhy) + ">" + ic("download") + esc(installing ? t("installDepsRunning") : t("installDeps")) + "</button>" + (installWhy ? whyLine(installWhy) : "") : "";
+    return '<div class="ow-card ow-diag"><div class="ow-diag-top"><span class="ow-badge warn">' + esc(t("attention")) + '</span><span class="ow-diag-k">' + esc(t("python")) + ' <b class="' + (d.python === "ok" ? "ok" : "err") + '">' + esc(diagLbl[d.python] || d.python) + "</b> · " + esc(t("deps")) + ' <b class="' + (d.deps === "ok" ? "ok" : "err") + '">' + esc(diagLbl[d.deps] || d.deps) + "</b></span></div>" + (realPath ? '<div class="ow-diag-path">' + esc(d.pythonPath) + "</div>" : "") + (d.message ? '<div class="ow-diag-note">' + noteHtml(trMsg(d.message), d.python === "missing" ? "err" : "warn") + "</div>" : "") + (progress ? '<div class="ow-diag-note">' + progress + "</div>" : "") + installBtn + "</div>";
+  }
+  function renderHome() {
+    if (!secHome) return;
     var st = snap && snap.runtimeStatus || null;
     var m = stateMeta();
     updatePill(m);
     var meta = [];
+    if (st && st.pid) meta.push("pid " + st.pid);
     if (st && st.startedAt) meta.push(t("started") + " " + new Date(st.startedAt).toLocaleTimeString());
-    if (st && (st.exitCode !== null || st.signal !== null)) meta.push(t("exitInfo").replace("{0}", String(st.exitCode)).replace("{1}", String(st.signal)));
-    if (st && st.message) meta.push(esc(trMsg(st.message)));
+    if (st && (st.exitCode != null || st.signal != null)) meta.push(t("exitInfo").replace("{0}", String(st.exitCode)).replace("{1}", String(st.signal)));
+    if (st && st.message) meta.push(trMsg(st.message));
     var isRunning = !!(st && (st.state === "running" || st.state === "orphaned"));
     var facts = { busy, running: isRunning };
     var loginWhy = whyAction("login", facts, t);
     var startWhy = whyAction("start", facts, t);
     var stopWhy = whyAction("stop", facts, t);
-    var html = secHead("status", t("status")) + '<div class="ow-card ow-status"><div class="ow-flex ow-gap ow-wrap"><div class="ow-state" style="--ow-state:' + m.color + '"><span class="ow-state-dot"></span><span class="ow-state-lbl ' + m.cls + '">' + esc(t(m.key)) + '</span></div><div class="ow-status-actions"><button class="ow-btn ghost" data-a="login"' + whyAttr(loginWhy) + ">" + ic("key") + esc(t("login")) + '</button><button class="ow-btn" data-a="start"' + whyAttr(startWhy) + ">" + ic("player-play") + esc(t("start")) + '</button><button class="ow-btn danger" data-a="stop"' + whyAttr(stopWhy) + ">" + ic("player-stop") + esc(t("stop")) + "</button></div></div>" + (meta.length ? '<div class="ow-meta">' + meta.map(esc).join(" · ") + "</div>" : "") + // A visible line only when the whole row is blocked (busy). When just one
-    // action is unavailable its reason is in the tooltip, because the state
-    // label right above already says the same thing in plainer words
-    // ("Running" explains why Start is greyed, "Stopped" explains Stop).
-    whyLine(busy ? t("whyBusy") : "") + "</div>";
-    secStatus.innerHTML = html;
-    secStatus.querySelectorAll("button[data-a]").forEach(function(b) {
+    var cfg = cfgOf();
+    var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
+    var rows = models && models.rows || [];
+    var undeclared = 0;
+    var disabled = 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].declared && !rows[i].disabled) undeclared += 1;
+      if (rows[i].disabled) disabled += 1;
+    }
+    var lines = snap && snap.log || [];
+    var modelsSub = !cfgReady ? t("notConfigured") : rows.length ? t("modelsCount").replace("{0}", String(rows.length)) + (undeclared ? " · " + t("undeclaredN").replace("{0}", String(undeclared)) : " · " + t("allDeclared")) : t("modelsSub");
+    var guideSub = cfgReady ? (cfg.host || "127.0.0.1") + ":" + (cfg.port || 8e3) : t("notConfigured");
+    var configSub = (cfgReady ? (cfg.host || "127.0.0.1") + ":" + (cfg.port || 8e3) + " · " : "") + (cfg && cfg.autoStart ? t("autoStartOn") : t("autoStartOff"));
+    var usageSub = range === "today" ? t("usageSub") : t("rangeLbl") + " " + t(range);
+    if (usage && usage.summary && usage.summary.calls) {
+      usageSub = fmtC(usage.summary.calls) + " " + t("calls");
+      if (usage.priced && typeof usage.summary.cost === "number") {
+        usageSub += " · " + (usage.currency || "¥") + " " + fmtMoney(usage.summary.cost);
+      }
+    }
+    secHome.innerHTML = '<div class="ow-hero"><div class="ow-hero-top"><div class="ow-state" style="--ow-state:' + m.color + '"><span class="ow-state-dot"></span><span class="ow-state-lbl ' + m.cls + '">' + esc(t(m.key)) + '</span></div><div class="ow-status-actions"><button class="ow-btn ghost" data-a="login"' + whyAttr(loginWhy) + ">" + ic("key") + esc(t("login")) + '</button><button class="ow-btn" data-a="start"' + whyAttr(startWhy) + ">" + ic("player-play") + esc(t("start")) + '</button><button class="ow-btn danger" data-a="stop"' + whyAttr(stopWhy) + ">" + ic("player-stop") + esc(t("stop")) + "</button></div></div>" + (meta.length ? '<div class="ow-meta">' + meta.map(esc).join(" · ") + "</div>" : "") + whyLine(busy ? t("whyBusy") : "") + "</div>" + diagStrip() + homeStatsHtml() + '<div class="ow-tiles">' + tile("usage", "chart-bar", SEC_COLOR.usage, t("usage"), usageSub) + tile("models", "cpu", SEC_COLOR.models, t("models"), modelsSub) + tile("guide", "key", SEC_COLOR.guide, t("guide"), guideSub) + tile("config", "settings", SEC_COLOR.config, t("config"), configSub) + tile("log", "file-text", SEC_COLOR.log, t("log"), t("logLines").replace("{0}", String(lines.length))) + "</div>";
+    secHome.querySelectorAll("button[data-a]").forEach(function(b) {
       b.addEventListener("click", function() {
         var a = b.getAttribute("data-a");
         if (a === "start") doStart();
@@ -1209,26 +1361,12 @@ function createPanelInstance(opts) {
         else if (a === "login") doLogin();
       });
     });
-  }
-  function renderDiagRegion() {
-    var d = snap && snap.diagnostics || null;
-    if (!d || !d.python) {
-      secDiag.innerHTML = "";
-      return;
-    }
-    var ok = d.python === "ok" && d.deps === "ok";
-    var di = snap && snap.depsInstall || null;
-    var installing = !!(di && di.running);
-    var realPath = d.pythonPath && !/^(python|python3|py)(\.exe)?$/i.test(d.pythonPath);
-    var msgNote = !ok && d.message ? noteHtml(trMsg(d.message), d.python === "missing" ? "err" : "warn") : "";
-    var diagLbl = { ok: t("ok"), missing: t("missing"), unknown: t("unknown") };
-    var progress = installing ? noteHtml(t("installDepsRunning") + (di && di.step ? " " + t("installDepsStep") + " " + di.step : ""), "info") : "";
-    var installWhy = whyAction("install-deps", { busy, installing, pythonOk: d.python === "ok" }, t);
-    var installBtn = !ok && d.python === "ok" ? '<div class="ow-diag-install"><button class="ow-btn" data-install-deps="1" type="button"' + whyAttr(installWhy) + ">" + ic("download") + esc(installing ? t("installDepsRunning") : t("installDeps")) + '</button><div class="ow-hint">' + esc(t("installDepsHint")) + "</div>" + (installWhy ? whyLine(installWhy) : "") + "</div>" : "";
-    var html = '<div class="ow-card ow-diag"><span class="ow-badge ' + (ok ? "ok" : "warn") + '">' + (ok ? t("ready") : t("attention")) + '</span><div class="ow-diag-list"><div class="ow-diag-row"><span class="ow-k">' + t("python") + '</span><b class="' + (d.python === "ok" ? "ok" : "err") + '">' + esc(diagLbl[d.python] || d.python) + '</b></div><div class="ow-diag-row"><span class="ow-k">' + t("deps") + '</span><b class="' + (d.deps === "ok" ? "ok" : "err") + '">' + esc(diagLbl[d.deps] || d.deps) + "</b></div></div>" + (realPath ? '<div class="ow-diag-path">' + esc(d.pythonPath) + "</div>" : "") + (msgNote ? '<div class="ow-diag-note">' + msgNote + "</div>" : "") + (progress ? '<div class="ow-diag-note">' + progress + "</div>" : "") + installBtn + "</div>";
-    secDiag.innerHTML = html;
-    var ib = secDiag.querySelector('[data-install-deps="1"]');
+    var ib = secHome.querySelector('[data-install-deps="1"]');
     if (ib) ib.addEventListener("click", doInstallDeps);
+    if (cfgReady) {
+      if (!usage && !usageErr) loadUsage();
+      if (!models && !modelsErr) loadModels(false);
+    }
   }
   function fieldHtml(k, label, hint, placeholder, locked) {
     return '<div class="ow-field' + (locked ? " ow-field-locked" : "") + '" data-f="' + k + '"><label>' + esc(label) + (locked ? '<span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + '</label><input type="text" value="' + esc(form && form[k] !== void 0 ? String(form[k]) : "") + '" placeholder="' + esc(placeholder || "") + '"' + (locked ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + ">" + (hint ? '<div class="ow-hint">' + hint + "</div>" : "") + "</div>";
@@ -1244,7 +1382,7 @@ function createPanelInstance(opts) {
     var isLocked = function(k) {
       return rowOver[k] !== void 0;
     };
-    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + "</span></label>" + fieldHtml("retentionDays", t("retention"), esc(t("retentionHint")), "365", isLocked("retentionDays")) + fieldHtml("apiKey", t("apiKey"), esc(t("apiKeyHint")), "", isLocked("apiKey")) + '<div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
+    var html = viewHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + "</span></label>" + fieldHtml("retentionDays", t("retention"), esc(t("retentionHint")), "365", isLocked("retentionDays")) + fieldHtml("apiKey", t("apiKey"), esc(t("apiKeyHint")), "", isLocked("apiKey")) + '<div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
     secConfig.innerHTML = html;
     secConfig.querySelectorAll("input[type=text]").forEach(function(el) {
       el.addEventListener("input", function() {
@@ -1260,14 +1398,6 @@ function createPanelInstance(opts) {
     if (sv) sv.addEventListener("click", doSave);
     var cd = secConfig.querySelector('[data-confirm-dir="1"]');
     if (cd) cd.addEventListener("click", doConfirmDir);
-    var es = secConfig.querySelector('[data-effort-scan="1"]');
-    if (es) es.addEventListener("click", function() {
-      doEffortScan(false);
-    });
-    var esf = secConfig.querySelector('[data-effort-force="1"]');
-    if (esf) esf.addEventListener("click", function() {
-      doEffortScan(true);
-    });
   }
   function setField(k, v) {
     form = Object.assign({}, form || {}, { [k]: v });
@@ -1369,7 +1499,7 @@ function createPanelInstance(opts) {
     var cfgReady = Boolean(cfg && String(cfg.baseUrl || "").trim());
     var body = "";
     var notes = "";
-    var view = usageView({
+    var view2 = usageView({
       configured: cfgReady,
       hasData: !!usage,
       err: usageErr,
@@ -1377,15 +1507,15 @@ function createPanelInstance(opts) {
       now: Date.now(),
       hasSummary: !usage || !!usage.summary
     });
-    if (view.state === "unconfigured") {
+    if (view2.state === "unconfigured") {
       body = '<p class="ow-muted">' + esc(t("saveFirst")) + "</p>";
-    } else if (view.state === "unknown") {
-      body = noteHtml(t("usageUnknown").replace("{reason}", view.reason), "warn");
-    } else if (view.state === "loading") {
+    } else if (view2.state === "unknown") {
+      body = noteHtml(t("usageUnknown").replace("{reason}", view2.reason), "warn");
+    } else if (view2.state === "loading") {
       body = '<p class="ow-muted">' + esc(t("loading")) + "</p>";
     } else {
-      if (view.state === "stale") {
-        notes += noteHtml(t("usageStale").replace("{ago}", fmtDur(view.agoMs)).replace("{reason}", view.reason), "warn");
+      if (view2.state === "stale") {
+        notes += noteHtml(t("usageStale").replace("{ago}", fmtDur(view2.agoMs)).replace("{reason}", view2.reason), "warn");
       }
       var s = usage.summary || null;
       if (!s) {
@@ -1516,7 +1646,7 @@ function createPanelInstance(opts) {
       });
     } catch (e) {
     }
-    secUsage.innerHTML = secHead("usage", t("usage")) + '<div class="ow-card ow-usage"><div class="ow-tabs">' + tabs + "</div>" + notes + body + "</div>";
+    secUsage.innerHTML = viewHead("usage", t("usage")) + '<div class="ow-card ow-usage"><div class="ow-tabs">' + tabs + "</div>" + notes + body + "</div>";
     try {
       secUsage.querySelectorAll("input[data-pm]").forEach(function(el) {
         var v = prior[el.getAttribute("data-pm") + "|" + el.getAttribute("data-pf")];
@@ -1592,7 +1722,7 @@ function createPanelInstance(opts) {
   function renderLogRegion() {
     var lines = snap && snap.log || [];
     if (!lines.length) {
-      secLog.innerHTML = secHead("log", t("log")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("noLog")) + "</p></div>";
+      secLog.innerHTML = viewHead("log", t("log")) + '<div class="ow-card"><p class="ow-muted">' + esc(t("noLog")) + "</p></div>";
       return;
     }
     var box = secLog.querySelector(".ow-log-body");
@@ -1603,7 +1733,7 @@ function createPanelInstance(opts) {
       var sev = logSev(lines[i]);
       rows += '<div class="ow-log-line' + (sev ? " ow-log-line-" + sev : "") + '"><span class="ow-log-dot"></span><span class="ow-log-txt">' + esc(lines[i]) + "</span></div>";
     }
-    secLog.innerHTML = secHead("log", t("log")) + '<details class="ow-log"' + (logOpen ? " open" : "") + '><summary class="ow-flex ow-gap ow-between"><span class="ow-log-sum-lbl">' + esc(t("log")) + " · " + lines.length + '</span><span class="ow-log-acts"><button type="button" class="ow-log-btn' + (logFollow ? " on" : "") + '" data-lg-act="follow" title="' + esc(t("followLog")) + '">' + ic("arrow-down") + '</button><button type="button" class="ow-log-btn" data-lg-act="copy" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></span></summary><div class="ow-log-body">' + rows + "</div></details>";
+    secLog.innerHTML = viewHead("log", t("log")) + '<details class="ow-log"' + (logOpen ? " open" : "") + '><summary class="ow-flex ow-gap ow-between"><span class="ow-log-sum-lbl">' + esc(t("log")) + " · " + lines.length + '</span><span class="ow-log-acts"><button type="button" class="ow-log-btn' + (logFollow ? " on" : "") + '" data-lg-act="follow" title="' + esc(t("followLog")) + '">' + ic("arrow-down") + '</button><button type="button" class="ow-log-btn" data-lg-act="copy" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></span></summary><div class="ow-log-body">' + rows + "</div></details>";
     var de = secLog.querySelector(".ow-log");
     if (de) {
       de.addEventListener("toggle", function() {
@@ -1639,18 +1769,17 @@ function createPanelInstance(opts) {
   }
   function refreshDynamic() {
     renderNotice();
-    renderStatusRegion();
-    renderDiagRegion();
-    renderUsageRegion();
-    renderModelsRegion();
-    renderGuideRegion();
-    renderLogRegion();
+    if (view === "home") renderHome();
+    else if (view === "usage") renderUsageRegion();
+    else if (view === "models") renderModelsRegion();
+    else if (view === "guide") renderGuideRegion();
+    else if (view === "log") renderLogRegion();
   }
   function renderAll() {
+    applyView();
     renderHeader();
     renderNotice();
-    renderStatusRegion();
-    renderDiagRegion();
+    renderHome();
     renderConfigRegion();
     renderUsageRegion();
     renderModelsRegion();
@@ -1662,6 +1791,8 @@ function createPanelInstance(opts) {
     "arrow-down": '<path d="M12 5l0 14" /><path d="M18 13l-6 6" /><path d="M6 13l6 6" />',
     "bolt": '<path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11" />',
     "chart-bar": '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6" /><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10" /><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14" /><path d="M4 20h14" />',
+    "chevron-left": '<path d="M15 6l-6 6l6 6" />',
+    "chevron-right": '<path d="M9 6l6 6l-6 6" />',
     "copy": '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />',
     "cpu": '<path d="M5 5m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z" /><path d="M9 9h6v6h-6z" /><path d="M3 10h2" /><path d="M3 14h2" /><path d="M10 3v2" /><path d="M14 3v2" /><path d="M21 10h-2" /><path d="M21 14h-2" /><path d="M14 21v-2" /><path d="M10 21v-2" />',
     "device-floppy": '<path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2" /><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" /><path d="M14 4l0 4l-6 0l0 -4" />',

@@ -74,7 +74,7 @@ from owui_ir import (IrError, messages_request_to_openai, openai_chunk_to_events
 # the one rule that must not drift: every endpoint goes through it, and a bug here is
 # not a wrong number on a page, it is another site reading this machine's history.
 from owui_guard import (REQUESTED_WITH, check_request, is_loopback,
-                        origins_for_host_header, origins_for_request)
+                        origins_for_request)
 
 
 # Force UTF-8 on stdout/stderr so printing emojis / non-GBK text (e.g. model
@@ -646,9 +646,9 @@ class Handler(BaseHTTPRequestHandler):
             except (AttributeError, IndexError, TypeError):
                 host, port = "127.0.0.1", 8000
             origins = origins_for_request(host, port)
-        # The Host the caller used is also evidence, and only visible here.
-        origins = origins | origins_for_host_header(
-            self.headers.get("Host") or "", self.server.server_address[1])
+        # The Host header is NOT evidence: DNS rebinding lets a page present its own
+        # name while talking to 127.0.0.1, and honouring it would add exactly the
+        # origin the Origin gate exists to refuse. Bind address, cacheable.
         try:
             self.server._own_origins_cache = origins
         except AttributeError:

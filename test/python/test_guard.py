@@ -174,10 +174,15 @@ class OriginSetTests(unittest.TestCase):
         self.assertIn("http://127.0.0.1:8000", got)
         self.assertIn("http://localhost:8000", got)
 
-    def test_the_host_header_is_honoured(self):
-        # A reverse proxy on another name must work without configuration.
-        got = G.origins_for_request("127.0.0.1", 8000, "box.lan:8000")
-        self.assertIn("http://box.lan:8000", got)
+    def test_the_origin_set_ignores_dns_rebinding(self):
+        # The attack: a page on rebind.example points its name at 127.0.0.1 and dials
+        # the proxy with `Host: rebind.example:8000` and a matching Origin. If the
+        # Host header counted as evidence, its own origin would be allow-listed and
+        # the page would read past the gate. The bind address is the only input the
+        # caller cannot choose, so the set must not contain the rebound name.
+        got = G.origins_for_request("127.0.0.1", 8000)
+        self.assertNotIn("http://rebind.example:8000", got)
+        self.assertNotIn("http://evil.example:8000", got)
 
     def test_the_whole_127_block_is_loopback(self):
         self.assertTrue(G.is_loopback("127.0.0.2"))
@@ -187,11 +192,6 @@ class OriginSetTests(unittest.TestCase):
         self.assertFalse(G.is_loopback("192.168.0.10"))
         self.assertFalse(G.is_loopback("0.0.0.0"))
         self.assertFalse(G.is_loopback("example.com"))
-
-    def test_default_ports_are_normalised(self):
-        self.assertEqual(G.host_key("example.com:80"), "example.com")
-        self.assertEqual(G.host_key("example.com:443"), "example.com")
-        self.assertEqual(G.host_key("example.com:8000"), "example.com:8000")
 
 
 class LiveGateTests(unittest.TestCase):
@@ -262,6 +262,17 @@ class LiveGateTests(unittest.TestCase):
             self.port, "GET", "/health", headers={"Origin": "http://evil.example"})
         self.assertEqual(status, 403)
         self.assertIsNone(headers.get("access-control-allow-origin"))
+
+    def test_a_rebound_host_cannot_open_the_gate(self):
+        # End to end: same request the DNS-rebinding page would send. The Host header
+        # names the attacker's domain and the Origin matches it, so only a gate that
+        # ignores Host survives this.
+        status, _, body = raw_request(
+            self.port, "GET", "/v1/usage?range=today",
+            headers={"Origin": f"http://rebind.example:{self.port}"},
+            host=f"rebind.example:{self.port}")
+        self.assertEqual(status, 403)
+        self.assertIn("refused", body.lower())
 
     def test_a_plain_client_is_still_served(self):
         status, _, _ = raw_request(self.port, "GET", "/health")

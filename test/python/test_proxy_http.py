@@ -127,7 +127,8 @@ def stop_server(server):
     server.server_close()
 
 
-def raw_request(port, method, path, body=b"", headers=None, read_headers_only=False):
+def raw_request(port, method, path, body=b"", headers=None, read_headers_only=False,
+                host=None):
     """Send a request over a bare socket and return (status, headers, body).
 
     Writes carry `X-Requested-With: chat2api` by default. The gate only demands it
@@ -135,8 +136,11 @@ def raw_request(port, method, path, body=b"", headers=None, read_headers_only=Fa
     sending it always keeps a test that adds an Origin from tripping the marker rule
     by accident. Tests that exercise the refusal pass `headers` with the marker
     removed.
+
+    `host` overrides the Host header, which is how the DNS-rebinding regression test
+    presents a foreign name while still dialling 127.0.0.1.
     """
-    head = [f"{method} {path} HTTP/1.1", f"Host: 127.0.0.1:{port}"]
+    head = [f"{method} {path} HTTP/1.1", f"Host: {host or f'127.0.0.1:{port}'}"]
     sent = dict(headers or {})
     if method.upper() not in ("GET", "HEAD", "OPTIONS"):
         sent.setdefault("X-Requested-With", "chat2api")

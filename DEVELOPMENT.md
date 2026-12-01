@@ -27,7 +27,12 @@
   `/api/usage` 上叠加逐模型成本；未填价的模型只统计、不计费。
 - `lib/panel.js` —— **CLIENT** 半区：注入 DSH 网页壳的 Vanilla JS 面板逻辑
   （车头自包含，不使用 Cordis 客户端模块）；图标为内联 Tabler SVG
-  （`ICONS` 表 + `ic()` 助手，零外部请求，stroke 跟随主题色）。
+  （`ICONS` 表 + `ic()` 助手，零外部请求，stroke 跟随主题色）。结构是
+  **总览 + 子页**：`data-sec="home|usage|models|guide|config|log"` 六个 section
+  同时只显示一个，总览用 `.ow-tile[data-view]` 当门，子页靠 `data-back` 返回；
+  3s 轮询只重渲染当前页（`refreshDynamic`），配置表单仍然只构建一次。
+  `preview/panel-harness.html` 用 `__nav/__view/__heights` 等助手对这套导航做肉眼与
+  尺寸验证，`data-sec` 名字是 harness 的契约，改名要同步改它。
 - `lib/panel-i18n.js` —— **只有 host 消息的中英对照**（`window.__dshOwuiI18n.msg`），host 在
   `panel.js` 之前注入；面板自己的 UI 文案一律以 `panel.js` 里的 `FALLBACK` 为唯一来源
   （曾经两处重复、注入的那份覆盖前者，导致新加的 key 静默失效）。`test/i18n-sync.test.js`

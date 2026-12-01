@@ -21,6 +21,8 @@ node_modules/
 *.zip
 __pycache__/
 *.pyc
+# Scratch space the test suites and preview harness create (SQLite probes, mkdtemp)
+.tmp/
 
 # Control / runtime state (lives in DSH_HOME, outside the repo anyway)
 dsh-owui-chat2api-control.json

@@ -74,30 +74,6 @@ def origin_of(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}".lower()
 
 
-def host_key(value: str) -> str:
-    """host[:port], lowercased, default ports dropped, IPv6 brackets kept."""
-    text = (value or "").strip().lower()
-    if not text:
-        return ""
-    if text.startswith("["):
-        end = text.find("]")
-        if end < 0:
-            return ""
-        host = text[: end + 1]
-        rest = text[end + 1 :]
-        if rest.startswith(":"):
-            port = rest[1:]
-            if port and port not in ("80", "443"):
-                return f"{host}:{port}"
-        return host
-    if text.count(":") == 1:
-        host, _, port = text.partition(":")
-        if port and port not in ("80", "443"):
-            return f"{host}:{port}"
-        return host
-    return text
-
-
 def is_loopback(host: str) -> bool:
     """True for the addresses that only ever mean "this machine"."""
     text = (host or "").strip().lower()
@@ -252,42 +228,17 @@ def own_hosts_for(host: str, port) -> set:
     return out
 
 
-def origins_for_host_header(host_header: str, port) -> set:
-    """The origins implied by one Host header, and nothing else.
+def origins_for_request(host: str, port) -> set:
+    """The origins this proxy answers on, derived from its bind address only.
 
-    Split out from origins_for_request so a caller that already has its bind-derived
-    set can add just the header's contribution without re-deriving the bind names (and
-    without the port-0 noise that would come from passing a placeholder port).
+    Deliberately NOT derived from the request's Host header. A page can make its own
+    name resolve to 127.0.0.1 (DNS rebinding) and then dial this proxy with
+    `Host: attacker.example:8000`; treating that header as evidence would add the
+    attacker's origin to the allow-list and hand the page the very access the Origin
+    gate exists to refuse. The bind address is the one input the caller cannot choose.
+
+    The cost is that a reverse proxy in front of this process, on a different name,
+    is refused unless the proxy is bound to that name - that is the safe default. The
+    alternative (honour Host) makes the gate bypassable by anyone with a domain.
     """
-    key = host_key(host_header)
-    if not key:
-        return set()
-    out = set()
-    explicit_port = ":" in key and not key.endswith("]")
-    for scheme in ("http", "https"):
-        if explicit_port:
-            out.add(f"{scheme}://{key}".lower())
-            continue
-        try:
-            p = int(port)
-        except (TypeError, ValueError):
-            p = 8000
-        if p in (80, 443):
-            out.add(f"{scheme}://{key}".lower())
-        else:
-            out.add(f"{scheme}://{key}:{p}".lower())
-    return out
-
-
-def origins_for_request(host: str, port, host_header: str = "") -> set:
-    """own_hosts_for plus whatever Host the request carried.
-
-    The Host header is the strongest evidence of which origin the caller believes it is
-    talking to, and a page cannot forge it for a request aimed at this machine. Adding
-    it means a reverse proxy on a different name still works without configuration.
-
-    The Host header already carries a port when it is not the default, so it is used
-    as-is instead of being combined with `port` again - doing both produced the
-    nonsensical "http://box.lan:8000:8000".
-    """
-    return own_hosts_for(host, port) | origins_for_host_header(host_header, port)
+    return own_hosts_for(host, port)

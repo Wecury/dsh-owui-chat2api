@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>panel render harness</title>
-<link rel="stylesheet" href="/lib/panel.css">
+<link rel="stylesheet" href="/lib/panel.css" id="panel-css">
+<script>
+// Same cache problem as panel.js below: a reload must pick up CSS edits.
+(function () {
+  var l = document.createElement('link')
+  l.rel = 'stylesheet'
+  l.href = '/lib/panel.css?v=' + Date.now()
+  document.head.appendChild(l)
+  var old = document.getElementById('panel-css')
+  if (old) old.remove()
+})()
+</script>
 <style>body{background:#111;color:#eee;font:14px system-ui;margin:0;padding:16px}</style>
 </head>
 <body>
@@ -91,7 +102,9 @@ window.fetch = async (url, opts) => {
   return json({ ok: true })
 }
 
-const { createPanelInstance } = await import('/lib/panel.js')
+// The query defeats the browser's HTTP cache: editing panel.js and reloading this
+// page must show the edit, otherwise the harness tests the previous build.
+const { createPanelInstance } = await import('/lib/panel.js?v=' + Date.now())
 window.__inst = createPanelInstance({ mode: 'embedded', mount: document.getElementById('mount') })
 window.__wait = (ms) => new Promise((r) => setTimeout(r, ms))
 window.__text = (sel) => { const el = document.querySelector('#mount ' + sel); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null }
@@ -116,15 +129,40 @@ window.__guideText = () => {
 }
 window.__guideCode = () => Array.from(document.querySelectorAll('#mount .ow-guide-code')).map((p) => p.textContent)
 window.__guideNotes = () => Array.from(document.querySelectorAll('#mount [data-sec="guide"] .ow-note')).map((n) => ({ cls: n.className, text: n.innerText.replace(/\s+/g, ' ').trim() }))
-window.__modelRows = () => Array.from(document.querySelectorAll('#mount .ow-model-row')).map((r) => ({
-  name: (r.querySelector('.ow-model-nm') || {}).innerText || '',
-  ctx: (r.querySelector('.ow-model-ctx') || {}).innerText || '',
-  levels: (r.querySelector('.ow-model-lvs') || {}).innerText || '',
-  calls: (r.querySelector('.ow-model-calls') || {}).innerText || '',
+window.__modelRows = () => Array.from(document.querySelectorAll('#mount .ow-mrow')).map((r) => ({
+  name: (r.querySelector('.ow-mrow-nm') || {}).innerText || '',
+  chips: Array.from(r.querySelectorAll('.ow-chip')).map((c) => c.innerText.replace(/\s+/g, ' ').trim()),
   btn: (r.querySelector('.ow-model-btn') || {}).innerText || '',
-  disabled: r.classList.contains('ow-model-off'),
+  off: r.classList.contains('off'),
   btnDisabled: !!(r.querySelector('.ow-model-btn') || {}).disabled,
 }))
+// Navigation: the overview is a page of doors now, so a harness caller has to walk
+// through one the way a user does. These also let a caller measure the pages.
+window.__nav = (v) => {
+  const t = document.querySelector('#mount .ow-tile[data-view="' + v + '"]')
+  if (!t) return false
+  t.click()
+  return true
+}
+window.__view = () => {
+  const p = document.querySelector('#mount .ow-panel')
+  return p ? p.getAttribute('data-view') : null
+}
+window.__hidden = () => Array.from(document.querySelectorAll('#mount .ow-sec'))
+  .filter((s) => s.hidden).map((s) => s.getAttribute('data-sec'))
+window.__heights = () => {
+  const out = { body: 0, secs: {} }
+  const body = document.querySelector('#mount .ow-body')
+  out.body = body ? body.offsetHeight : 0
+  document.querySelectorAll('#mount .ow-sec').forEach((s) => {
+    out.secs[s.getAttribute('data-sec')] = s.offsetHeight
+  })
+  return out
+}
+window.__homeText = () => {
+  const s = document.querySelector('#mount [data-sec="home"]')
+  return s ? s.innerText.replace(/\s+/g, ' ').trim() : null
+}
 window.__ready = true
 </script>
 </body>

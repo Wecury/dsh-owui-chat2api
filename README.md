@@ -89,7 +89,10 @@ DeepSeek Harness (or any OpenAI-compatible client)
   it also drops models you deleted in Open WebUI, so the list tracks the backend
   instead of only ever growing
 - 📜 Process log with error highlighting, follow mode and copy
-- 🎨 Color-coded sections with inline Tabler icons that follow the DSH theme
+- 🗂️ Overview first, details on demand: the panel opens on one screen with status,
+  today's numbers and a big door to each page (usage, models, connect, config, log);
+  the sidebar is narrow, so nothing important hides below the fold
+- 🎨 Color-coded pages with inline Tabler icons that follow the DSH theme
   (dark / light), zero external requests
 
 ## Install 📦
@@ -194,8 +197,9 @@ Paste this to your DSH assistant and it will do the rest:
     "dsh-owui-chat2api": "link:<该目录的绝对路径>"，并把 "dsh-owui-chat2api"
     加进 dsh.profile.bundles 数组）
 2. 重启 DSH。
-3. 打开面板的 Configuration 区，点"一键安装依赖"装好 python 依赖。
-4. 验证：右侧栏出现 OWUI Console 标签；点开面板，Status 区能显示状态即成功。
+3. 打开面板：总览就是第一屏。如果 Python 依赖缺失，总览上会出现诊断条，
+   点"一键安装依赖"。
+4. 验证：右侧栏出现 OWUI Console 标签；点开面板，总览能显示状态即成功。
 ```
 
 ## Dependencies 🐍
@@ -204,8 +208,8 @@ The proxy is Python: it needs `requests` and `playwright` (plus the chromium
 build playwright drives). You do **not** need a terminal for this — the panel does
 it:
 
-1. Open the panel → **Configuration** → the diagnostics card. If Python is found
-   but the packages are missing, the card shows an **Install dependencies** button.
+1. Open the panel. When Python is found but packages are missing, the overview
+   shows a diagnostics card with an **Install dependencies** button.
 2. Click it. It runs `pip install requests playwright`, then
    `playwright install chromium`, streaming pip's output into the process log so a
    slow download is visible instead of a frozen button. On a system Python it adds

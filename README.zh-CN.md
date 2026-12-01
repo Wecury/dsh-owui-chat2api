@@ -74,7 +74,9 @@ DeepSeek Harness（或任何 OpenAI 兼容客户端）
 - 🧠 一键同步模型与推理等级（见[推理等级](#推理等级-)）——会一并移除你在
   Open WebUI 中删掉的模型，列表跟随后端而不是只增不减
 - 📜 进程日志：错误高亮、跟随最新、一键复制
-- 🎨 分区配色 + 内联 Tabler 图标，跟随 DSH 深浅主题，零外部请求
+- 🗂️ 先总览、再展开细节：面板打开是一屏——状态、今日数字，以及通往用量 / 模型 /
+  接入 / 配置 / 日志的五扇大门；侧栏很窄，重要的东西不会藏在首屏下面
+- 🎨 子页配色 + 内联 Tabler 图标，跟随 DSH 深浅主题，零外部请求
 
 ## 安装 📦
 
@@ -171,8 +173,9 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
     "dsh-owui-chat2api": "link:<该目录的绝对路径>",并把 "dsh-owui-chat2api"
     加进 dsh.profile.bundles 数组）
 2. 重启 DSH。
-3. 打开面板的 Configuration 区，点"一键安装依赖"装好 python 依赖。
-4. 验证：右侧栏出现 OWUI Console 标签；点开面板，Status 区能显示状态即成功。
+3. 打开面板：总览就是第一屏。如果 Python 依赖缺失，总览上会出现诊断条，
+   点"一键安装依赖"。
+4. 验证：右侧栏出现 OWUI Console 标签；点开面板，总览能显示状态即成功。
 ```
 
 ## 依赖 🐍
@@ -180,8 +183,7 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
 代理是 python 写的，需要 `requests` 和 `playwright`（以及 playwright 用的
 chromium）。这一步**不用开终端**，面板会做：
 
-1. 打开面板 → **Configuration** 区 → 诊断卡片。如果找到了 Python 但缺包，
-   卡片上会出现**一键安装依赖**按钮。
+1. 打开面板。如果找到了 Python 但缺包，总览上会出现诊断条，带**一键安装依赖**按钮。
 2. 点它。它会依次执行 `pip install requests playwright` 和
    `playwright install chromium`，并把 pip 的输出实时打进进程日志——下载慢也能
    看见进度，而不是一个卡住的按钮。系统级 Python 会自动加 `--user`；venv 里这个
