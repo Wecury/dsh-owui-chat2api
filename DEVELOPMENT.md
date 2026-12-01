@@ -145,6 +145,37 @@ DSH 0.2 起插件由 **plugin manager** 安装：它把仓库**链接**进 profi
 用量走同源（经 `/api/usage`），所以 HTTPS 与外网访问 DSH 时也没有混合内容 /
 CORS 问题。
 
+## 代理自己的入站门禁（`chat2api/owui_guard.py`）
+
+面板的宿主接口有同源校验，**代理本身以前没有**——它给每个响应都发
+`Access-Control-Allow-Origin: *`，于是一个陌生网页可以读走整个用量库（实测 3 万多条
+记录）并用你的 Open WebUI 配额发请求。现在两层都有门禁，规则在
+`chat2api/owui_guard.py` 里，纯函数、无副作用、可纯对象单测。
+
+`check_request()` 的判定顺序**不能改**：
+
+1. **来源**（`check_origin`）：`Sec-Fetch-Site: cross-site` 直接拒；有 `Origin`
+   时它必须命中本实例的 origin 集合（`Origin: null` 视为不可用，**拒绝**而不是当成
+   缺失——它不指向任何 host，当成缺失就放行）；无 `Origin` 有 `Referer` 时比对
+   Referer。两者都没有的请求（`curl`、Node、测试）放行：它们无法被诱导携带用户的
+   凭据。
+2. **密钥**（`check_auth`）：`api_key` 为空时全放行，这是**有意的默认**——代理是
+   本机便利工具，强制密钥会让插件必须生成、存储、轮换一个密钥才能跟它自己启动的
+   进程通信。设了密钥就用 `hmac.compare_digest` 常量时间比较。
+3. **写标记**：非 GET/HEAD/OPTIONS 必须带 `X-Requested-With: chat2api`。浏览器
+   无法给跨站"简单请求"加自定义头，除非通过预检，而预检只授予我们自己的 origin。
+
+**先来源后密钥**：对一个不该到访的请求回「密钥错误」，等于告诉那个页面这里有密钥。
+
+`_own_origins()` 从 `self.server.server_address` **真实推导**，而不是信任某处已经
+设置好的属性：测试、嵌入方、`main()` 构造的 server 都必须被同样地保护，「少一次
+赋值就静默放行」比没有门禁更糟。`Access-Control-Allow-Origin` 只在来源命中时回显
+该 origin，否则**整个头都不发**——省略头是浏览器能理解的拒绝，错的头是静默的策略
+变更。**授予预检等于重开这个洞**，因为浏览器执行 CORS 后不再回问服务器。
+
+绑定到回环之外时，`main()` 在**没有**密钥的情况下打印警告。这条警告必须在启动时
+出现，埋在 README 里的警告没人读。
+
 ## 核心约定（改代码前先读）
 
 - **任何 web handler 都不得阻塞事件循环**：python/依赖探测是缓存式的
@@ -305,7 +336,7 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
     列出的端点集合必须与实际实现一致（**不许出现 `/v1/embeddings`**：文档承诺了却没有，
     比不写更糟）、以及所有端点说明与片段标题都是 i18n key（在中文面板里写 "is it up"
     和硬编码端口是同一类错误，只对一种语言正确）。
-- `python -m unittest discover -s test/python -t .` —— 54 个用例，跑在真实 socket
+- `python -m unittest discover -s test/python -t .` —— 85 个用例，跑在真实 socket
   上的 python 代理行为：**断流必须报错而不是伪造 `finish_reason: stop`**、首字节
   之前的失败仍是 502 JSON、首字节前的连接失败会重试（最多 `STREAM_UPSTREAM_ATTEMPTS`
   次）且重试耗尽才报错、上游只缺 `[DONE]` 时礼貌收尾、非法 JSON 400、
@@ -341,6 +372,18 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 - `python test/python/e2e_smoke.py` —— 不是单测：用你的 token 在本机另起一个端口
   的代理，真打一次 Open WebUI 流式请求，确认线上行为与单测一致（不碰控制文件、
   用临时 usage DB）。
+- `test/python/test_guard.py` —— 代理自己的入站门禁。纯函数部分钉住每条判定：别的
+  站点拒绝、同 host 不同 port 拒绝、**`Origin: null` 拒绝而不是当成缺失**（沙箱
+  iframe 与 `file://` 都发它，它不指向任何 host）、`Sec-Fetch-Site: cross-site`
+  拒绝、无浏览器头的请求放行（`curl`/Node/测试都无法被诱导携带凭据）、无密钥时全
+  放行、错误密钥是 **401 而不是 403**、**来源先于密钥检查**（对不该到访的请求回
+  「密钥错误」等于告诉那个页面这里有密钥）；`own_hosts_for()` 在通配绑定时仍按回环
+  名比较（**没有浏览器把 `http://0.0.0.0` 当 Origin**，照绑定地址建集合会让所有同源
+  调用失败）、Host 头贡献单独计算（曾把已含端口的 Host 又拼一次端口，得到
+  `http://box.lan:8000:8000`）。`LiveGateTests` 则用真 socket 证明门禁**真的接在
+  handler 上**而不是只存在：跨源读取与跨源 chat 都 403 且上游一次都没被调用、同源
+  页面仍 200 且 `Access-Control-Allow-Origin` 等于自己的 origin 而不是 `*`、外部页面
+  连 ACAO 头都没有、外部预检不授予。
 - `node scripts/check-pack.mjs` —— `npm pack` 的文件清单必须是**精确集合**：少一个
   文件是装上就崩（缺模块），多一个文件是泄露 token/用量库。`npm run check-pack`。
 

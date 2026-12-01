@@ -94,6 +94,8 @@ function createPanelInstance(opts) {
       retention: "Keep history for (days)",
       retentionHint: "Calls older than this are pruned from the usage database. 0 keeps everything. The proxy applies it the next time it starts, so nothing is deleted by saving this field.",
       retentionInvalid: "Enter a whole number of days, 0 or more.",
+      apiKey: "Inbound key",
+      apiKeyHint: "Leave empty for no key, which is right when the proxy listens on this machine only. Set one before binding to 0.0.0.0 or a LAN address: the origin check stops other web pages, but it cannot stop another computer from reaching an open port. The proxy picks it up the next time it starts.",
       models: "Models",
       modelsHint: "What the backend serves right now, what DSH was told about, and which thinking levels each model actually accepted when probed. A model you switch off here is left out of the next sync on purpose.",
       modelsSettingsPath: "Declared in {0}.",
@@ -291,6 +293,8 @@ function createPanelInstance(opts) {
       retention: "历史保留天数",
       retentionHint: "早于这个天数的调用会从用量库里删除。填 0 表示永久保留。代理在下次启动时才执行,所以保存这个字段本身不会删掉任何东西。",
       retentionInvalid: "请填一个 0 或更大的整数天数。",
+      apiKey: "入站密钥",
+      apiKeyHint: "留空表示不校验密钥,代理只监听本机时这是正确的。若要绑定 0.0.0.0 或局域网地址,请先设一个:来源检查能挡住别的网页,但挡不住另一台电脑直接连上这个端口。代理在下次启动时才读取它。",
       models: "模型",
       modelsHint: "后端此刻提供什么、DSH 被声明了什么、以及探测时每个模型真正接受了哪些思考档位。在这里关掉的模型,下次同步会故意跳过。",
       modelsSettingsPath: "声明写在 {0}。",
@@ -1240,7 +1244,7 @@ function createPanelInstance(opts) {
     var isLocked = function(k) {
       return rowOver[k] !== void 0;
     };
-    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + "</span></label>" + fieldHtml("retentionDays", t("retention"), esc(t("retentionHint")), "365", isLocked("retentionDays")) + '<div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
+    var html = secHead("config", t("config")) + '<div class="ow-card ow-config">' + fieldHtml("chat2apiDir", t("dir"), dirHint, effDir, isLocked("chat2apiDir")) + (confirmBtn ? '<div class="ow-confirm-row">' + confirmBtn + '<div class="ow-hint">' + esc(t("dirConfirmHint")) + "</div></div>" : "") + fieldHtml("baseUrl", t("baseUrl"), "", "", isLocked("baseUrl")) + '<div class="ow-grid2">' + fieldHtml("host", t("host"), "", "127.0.0.1", isLocked("host")) + fieldHtml("port", t("port"), "", "8000", isLocked("port")) + '</div><label class="ow-switch-row ow-flex ow-gap' + (isLocked("autoStart") ? " ow-field-locked" : "") + '"><input type="checkbox" data-cb="autoStart"' + (form && form.autoStart ? " checked" : "") + (isLocked("autoStart") ? ' disabled title="' + esc(t("lockedByRowHint")) + '"' : "") + '><span class="ow-switch"></span><span>' + esc(t("autoStart")) + (isLocked("autoStart") ? ' <span class="ow-locked-tag">' + esc(t("lockedByRow")) + "</span>" : "") + "</span></label>" + fieldHtml("retentionDays", t("retention"), esc(t("retentionHint")), "365", isLocked("retentionDays")) + fieldHtml("apiKey", t("apiKey"), esc(t("apiKeyHint")), "", isLocked("apiKey")) + '<div class="ow-scan-row"><div class="ow-flex ow-gap ow-wrap"><button class="ow-btn" data-effort-scan="1" type="button">' + ic("refresh") + esc(t("effortScan")) + '</button><button class="ow-btn ow-btn-ghost" data-effort-force="1" type="button" title="' + esc(t("effortRescanHint")) + '">' + ic("bolt") + esc(t("effortRescan")) + '</button></div><div class="ow-hint">' + esc(t("effortScanHint")) + '</div></div><div class="ow-config-foot ow-flex ow-end"><button class="ow-btn" data-save="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div>";
     secConfig.innerHTML = html;
     secConfig.querySelectorAll("input[type=text]").forEach(function(el) {
       el.addEventListener("input", function() {

@@ -282,6 +282,17 @@ For manual declaration or using `chat2api.py` standalone, see
 - The usage database and the proxy config live under `~/.dsh`, outside the
   plugin directory, so they survive plugin updates.
 - The proxy listens on `127.0.0.1` only.
+- The proxy is same-origin only as well: a request carrying another site's `Origin`
+  or `Sec-Fetch-Site: cross-site` gets a 403 before any work is done, and
+  `Access-Control-Allow-Origin` echoes your own origin instead of `*`, so another
+  page cannot read your usage history or spend your quota. Writes additionally
+  require `X-Requested-With: chat2api`, which a cross-site form post cannot set.
+  Non-browser callers (`curl`, scripts, the plugin itself) are unaffected.
+- Binding the proxy beyond loopback is your call, and the origin check does not
+  cover it. Set an **Inbound key** in the panel (or pass `--api-key` when running
+  `chat2api.py` yourself): every request must then carry
+  `Authorization: Bearer <key>`, and the plugin passes it automatically. The proxy
+  prints a warning at startup when it listens beyond loopback without one.
 - The panel's host routes (`/dsh-owui-chat2api/api/*`) are same-origin only: a
   request from another page is refused, and a state-changing request from a
   browser must also carry the `X-Requested-With: dsh-owui` header, which a

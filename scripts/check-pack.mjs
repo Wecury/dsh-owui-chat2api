@@ -26,6 +26,7 @@ const EXPECTED = [
   'THIRD_PARTY_NOTICES.md',
   'chat2api/chat2api.py',
   'chat2api/dashboard.html',
+  'chat2api/owui_guard.py',
   'chat2api/owui_ir.py',
   'chat2api/owui_usage.py',
   'chat2api/requirements.txt',

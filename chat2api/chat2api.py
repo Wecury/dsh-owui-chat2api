@@ -70,6 +70,11 @@ from owui_usage import (SSE_DATA_RE, build_usage_row, effort_cache_get,
 from owui_ir import (IrError, messages_request_to_openai, openai_chunk_to_events,
                      openai_to_anthropic_message, openai_to_responses_object,
                      renderer_for, responses_request_to_openai)
+# Inbound gate (origin + optional key). Kept apart from the proxy core because it is
+# the one rule that must not drift: every endpoint goes through it, and a bug here is
+# not a wrong number on a page, it is another site reading this machine's history.
+from owui_guard import (REQUESTED_WITH, check_request, is_loopback,
+                        origins_for_host_header, origins_for_request)
 
 
 # Force UTF-8 on stdout/stderr so printing emojis / non-GBK text (e.g. model
@@ -621,12 +626,68 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     # ---------- helpers ----------
+    def _own_origins(self) -> set:
+        """The origins this proxy answers on.
+
+        Derived from the server's actual bound address rather than trusting an
+        attribute to have been set: a server built by a test, by an embedder or by
+        main() must all be gated the same way, and a gate that silently allows
+        everything when one assignment is forgotten is worse than no gate.
+        """
+        cached = getattr(self.server, "_own_origins_cache", None)
+        if cached is not None:
+            return cached
+        explicit = getattr(self.server, "own_origins", None)
+        if explicit:
+            origins = set(explicit)
+        else:
+            try:
+                host, port = self.server.server_address[0], self.server.server_address[1]
+            except (AttributeError, IndexError, TypeError):
+                host, port = "127.0.0.1", 8000
+            origins = origins_for_request(host, port)
+        # The Host the caller used is also evidence, and only visible here.
+        origins = origins | origins_for_host_header(
+            self.headers.get("Host") or "", self.server.server_address[1])
+        try:
+            self.server._own_origins_cache = origins
+        except AttributeError:
+            pass
+        return origins
+
+    def _cors_origin(self) -> str:
+        """The Access-Control-Allow-Origin to send, which is almost never `*`.
+
+        `*` on every response is what turned a loopback proxy into a public API for
+        any page the user visits: the browser will happily hand the body of a
+        cross-origin response to script when the server says `*`. Echoing back only
+        the origins this proxy actually answers on keeps same-origin use working and
+        makes a foreign page's read fail at the browser even if it gets past the gate.
+
+        Returns "" when the request did not come from one of our own origins, and the
+        header is then omitted entirely - an absent header is a refusal the browser
+        understands, whereas a wrong one is a silent policy change.
+        """
+        own = self._own_origins()
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin and origin in own:
+            return origin
+        return ""
+
+    def _send_cors(self):
+        origin = self._cors_origin()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            # Vary matters even when the value is not `*`: without it a shared cache
+            # can hand one origin's response to another.
+            self.send_header("Vary", "Origin")
+
     def _json(self, code: int, obj: dict):
         body = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._send_cors()
         self.end_headers()
         self.wfile.write(body)
 
@@ -660,7 +721,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._send_cors()
         self.end_headers()
         self.wfile.write(body)
 
@@ -699,15 +760,43 @@ class Handler(BaseHTTPRequestHandler):
         return parsed
 
     def do_OPTIONS(self):
+        # A preflight is only granted to our own origins. Answering `*` here would
+        # tell every foreign page that its writes are welcome, which is exactly the
+        # hole the request gate closes - granting the preflight would reopen it,
+        # because the browser enforces CORS and never asks the server again.
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._send_cors()
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers",
+                         f"Content-Type, Authorization, X-Requested-With")
+        self.send_header("Access-Control-Max-Age", "600")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    # ---------- gate ----------
+    def _guard(self, method: str) -> bool:
+        """Run the inbound gate. False means the response has already been written.
+
+        Called at the top of do_GET / do_POST, before the path is even parsed: a
+        refused request must not learn whether the path exists, and it must not cause
+        a token refresh, an upstream call or a usage row.
+        """
+        ok, code, reason = check_request(
+            method,
+            self.path,
+            self.headers,
+            own_hosts=self._own_origins(),
+            api_key=getattr(self.server, "api_key", "") or "",
+        )
+        if ok:
+            return True
+        self._error(code, "Request refused", reason)
+        return False
+
     # ---------- GET ----------
     def do_GET(self):
+        if not self._guard("GET"):
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query or "")
@@ -778,6 +867,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------- POST ----------
     def do_POST(self):
+        if not self._guard("POST"):
+            return
         path = urllib.parse.urlparse(self.path).path
         proxy: Proxy = self.server.proxy
 
@@ -968,7 +1059,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
             self.send_header("Connection", "close")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self._send_cors()
             self.end_headers()
 
         lines = r.iter_lines(decode_unicode=True)
@@ -1216,6 +1307,11 @@ def main():
                     help="Show token/login status (reads token.json, probes backend) and exit")
     ap.add_argument("--test", action="store_true",
                     help="Send one test chat request and report the result, then exit")
+    ap.add_argument("--api-key", default="",
+                    help="Require this key on inbound requests (Authorization: Bearer "
+                         "...). Off when empty, which is the right default for a "
+                         "loopback bind. Set it when the port is reachable from the "
+                         "network: the origin gate only stops other web pages.")
     args = ap.parse_args()
     if args.no_browser and not args.token:
         ap.error("--no-browser requires --token")
@@ -1280,11 +1376,24 @@ def main():
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.proxy = proxy
+    # What the handler compares an inbound Origin against. Derived from the bind
+    # address, so a proxy on port 8011 accepts http://127.0.0.1:8011 and not 8000.
+    server.own_origins = origins_for_request(args.host, args.port)
+    server.api_key = (args.api_key or "").strip()
     models = proxy.list_models()
     n = len(models.get("data", [])) if models else 0
     print("-" * 60)
     print(f"chat2api listening on http://{args.host}:{args.port}")
     print(f"backend: {args.base_url}  |  models: {n}")
+    if not is_loopback(args.host):
+        # Say it once, plainly, at startup. The origin gate does not protect a port
+        # the LAN can reach, and a warning buried in a README is one nobody reads.
+        if server.api_key:
+            print("  NOTE: listening beyond loopback - an API key is required.")
+        else:
+            print("  WARNING: listening beyond loopback with NO API key. Any host "
+                  "that can reach this port can spend your Open WebUI quota.")
+            print("           Pass --api-key <secret> to require one.")
     print("  OpenAI-compatible endpoints:")
     print("    GET  /v1/models")
     print("    POST /v1/chat/completions   (stream=true supported)")

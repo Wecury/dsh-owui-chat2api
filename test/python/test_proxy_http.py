@@ -79,6 +79,11 @@ class FakeProxy:
         self.calls = []
         self.fail_times = fail_times
         self.fail_with = fail_with or requests.exceptions.ConnectionError("upstream down")
+        self.base_url = "https://chat.example.test"
+
+    def list_models(self, force=False):
+        """What /health and /v1/models read. A canned one keeps those paths testable."""
+        return {"data": [{"id": "fake-model"}]}
 
     def call(self, method, path, stream=False, **kwargs):
         self.calls.append((method, path, stream, kwargs))
@@ -123,13 +128,22 @@ def stop_server(server):
 
 
 def raw_request(port, method, path, body=b"", headers=None, read_headers_only=False):
-    """Send a request over a bare socket and return (status, headers, body)."""
+    """Send a request over a bare socket and return (status, headers, body).
+
+    Writes carry `X-Requested-With: chat2api` by default because the proxy now
+    requires it: a browser cannot add a custom header to a cross-origin "simple"
+    request, so requiring one is what stops a hostile page from posting here. Tests
+    that exercise the refusal itself pass `headers` with the marker removed.
+    """
     head = [f"{method} {path} HTTP/1.1", f"Host: 127.0.0.1:{port}"]
-    for k, v in (headers or {}).items():
+    sent = dict(headers or {})
+    if method.upper() not in ("GET", "HEAD", "OPTIONS"):
+        sent.setdefault("X-Requested-With", "chat2api")
+    for k, v in sent.items():
         head.append(f"{k}: {v}")
     if body:
         head.append(f"Content-Length: {len(body)}")
-    elif "Content-Length" not in (headers or {}):
+    elif "Content-Length" not in sent:
         head.append("Content-Length: 0")
     head.append("Connection: close")
     payload = ("\r\n".join(head) + "\r\n\r\n").encode() + body
