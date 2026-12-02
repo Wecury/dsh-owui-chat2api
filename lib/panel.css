@@ -1,42 +1,56 @@
 /* dsh-owui-chat2api panel styles - served by the host at /dsh-owui-chat2api/panel.css
  * and injected into the DSH web shell via tapIndex as a <link>.
  *
- * Redesigned with a modern, layered look that still lives entirely on DSH's
- * theme tokens (--dsw-alias-* / --dsw-static-* / --dsw-specific-sidebar-fill) so it
- * tracks the GUI's light/dark switch, followed at runtime by .ow-dark / .ow-light on
- * the panel root. Radius / spacing / shadows / motion are this panel's own tokens
- * (--ow-*).
+ * One stylesheet, one design language: DSH theme tokens (--dsw-alias-* /
+ * --dsw-static-* / --dsw-specific-sidebar-fill) carry colour, this panel's own
+ * --ow-* tokens carry geometry. Every component below is built from the same
+ * handful of primitives (surface / fold / tag / button / field / tab), so the
+ * look cannot drift one widget at a time:
  *
- * The DOM comes from lib/panel.js and is unchanged: this stylesheet is the single
- * place where the panel's look is defined, and every selector below matches markup
- * the engine actually emits.
+ *   surface  .ow-card              one padding, one radius, one hairline
+ *   fold     .ow-fold              every <details> - same row, same chevron,
+ *                                  same 180ms rotation, same body box
+ *   tag      .ow-chip / .ow-badge  one pill geometry, colour by state only
+ *   button   .ow-btn / .ow-log-btn one height, radius and focus ring
+ *   field    inputs                one surface, one focus ring
+ *   tab      .ow-tabs / .ow-snip-tabs  one segmented control
  *
- * Design language:
- *   - layered glass surfaces (translucent fills + backdrop blur on the sticky bars),
- *     hairline borders, one soft ambient glow per theme;
- *   - a sticky, blurred header with a gradient hairline divider;
- *   - per-section accent hues (sky / emerald / violet / amber) that drive the section
- *     eyebrow, the metric cards and the share bars, mixed toward the theme labels so
- *     the pastel-400 accents stay legible on light surfaces too;
- *   - micro-interactions: press/lift on buttons, sliding segmented tabs, breathing
- *     glow on the running state, rotating log chevron, focus-visible rings;
- *   - tabular numerals for every number, mono for the log.
+ * Spacing is a 6-step scale (4/6/8/12/16/20). Component rules use the tokens,
+ * never raw pixel gaps, so padding and rhythm stay comparable across pages.
+ *
+ * The DOM comes from lib/panel.js; selectors below match markup it emits.
  */
 
 :root {
+  /* geometry */
   --ow-r-lg: 18px;      /* panel shell */
   --ow-r: 14px;         /* cards */
-  --ow-r-sm: 11px;      /* metric cards / segmented control / inputs */
-  --ow-r-xs: 8px;       /* chips, small buttons, log rows */
-  --ow-gap: 12px;
-  --ow-hd-h: 60px;      /* sticky header height; notice bar sticks right under it */
+  --ow-r-sm: 11px;      /* folds, metric cards, inputs, buttons */
+  --ow-r-xs: 8px;       /* small buttons, log rows, code blocks */
+  --ow-r-pill: 999px;   /* state / tag / pill */
+
+  /* spacing scale */
+  --ow-s1: 4px;
+  --ow-s2: 6px;
+  --ow-s3: 8px;
+  --ow-s4: 12px;
+  --ow-s5: 16px;
+  --ow-s6: 20px;
+
+  --ow-gap: var(--ow-s4);
+  --ow-hd-h: 60px;      /* sticky header height */
+
+  /* motion */
+  --ow-ease: cubic-bezier(.2, .7, .3, 1);
+  --ow-dur: .16s;
+
   --ow-font: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
   --ow-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --ow-shadow-lg: 0 24px 64px -12px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .35);
   --ow-shadow-md: 0 14px 34px -12px rgba(0, 0, 0, .45);
   --ow-shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, .28);
   --ow-amb: transparent; /* per-theme ambient glow (set below) */
-  --ow-acc: var(--dsw-alias-brand-primary, #888); /* accent used for hairlines/glows */
+  --ow-acc: var(--dsw-alias-brand-primary, #888);
 }
 
 /* ---- ambient glow scopes ---- */
@@ -46,16 +60,17 @@
 /* ---- overlay trigger pill ---- */
 .ow-pill {
   position: fixed; right: 28px; top: 18px; z-index: 2147483000;
-  display: inline-flex; align-items: center; gap: 9px;
-  padding: 9px 16px 9px 12px; cursor: pointer; user-select: none;
+  display: inline-flex; align-items: center; gap: var(--ow-s3);
+  padding: var(--ow-s3) var(--ow-s5) var(--ow-s3) var(--ow-s4);
+  cursor: pointer; user-select: none;
   color: var(--dsw-alias-label-primary, #e5e7eb);
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #202226) 82%, var(--dsw-specific-sidebar-fill, #17181c));
   backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, .35));
-  border-radius: 999px;
+  border-radius: var(--ow-r-pill);
   font: 600 12px/1 var(--ow-font); letter-spacing: .02em;
   box-shadow: var(--ow-shadow-md), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent);
-  transition: transform .16s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+  transition: transform var(--ow-dur) ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
 }
 .ow-pill:hover { transform: translateY(-1px); border-color: var(--dsw-alias-border-l3, rgba(128, 128, 128, .5)); box-shadow: var(--ow-shadow-lg), inset 0 1px 0 color-mix(in srgb, #fff 9%, transparent); }
 .ow-pill:active { transform: translateY(0); }
@@ -82,7 +97,7 @@
   box-shadow: var(--ow-shadow-lg);
   scrollbar-gutter: stable;
 }
-.ow-panel.open { display: flex; animation: ow-panel-in .18s cubic-bezier(.16, 1, .3, 1); }
+.ow-panel.open { display: flex; animation: ow-panel-in .18s var(--ow-ease); }
 @keyframes ow-panel-in {
   from { opacity: 0; transform: translateY(8px) scale(.985); transform-origin: top right; }
   to   { opacity: 1; transform: none; }
@@ -90,28 +105,29 @@
 
 /* ---- header (sticky, blurred) ---- */
 .ow-panel .ow-hd {
-  position: sticky; top: 0; z-index: 6; flex: 0 0 auto; /* never let flex shrink the sticky header in fixed-height panels */
-  display: flex; align-items: center; gap: 12px;
-  height: var(--ow-hd-h); box-sizing: border-box; padding: 0 18px;
+  position: sticky; top: 0; z-index: 6; flex: 0 0 auto;
+  display: flex; align-items: center; gap: var(--ow-s4);
+  height: var(--ow-hd-h); box-sizing: border-box; padding: 0 var(--ow-s5);
   background: color-mix(in srgb, var(--dsw-specific-sidebar-fill, #17181c) 84%, transparent);
   backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25);
   border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .18));
 }
 .ow-panel .ow-hd::after {
-  content: ""; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 1px;
+  content: ""; position: absolute; left: var(--ow-s5); right: var(--ow-s5); bottom: -1px; height: 1px;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ow-acc) 55%, transparent) 28%, color-mix(in srgb, var(--ow-acc) 55%, transparent) 72%, transparent);
   opacity: .4; pointer-events: none;
 }
 .ow-panel .ow-hd-t { flex: 1; min-width: 0; }
 .ow-panel .ow-hd-title { font-size: 15px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 .ow-panel .ow-hd-sub { font-size: 12px; color: var(--dsw-alias-label-secondary, #9ca3af); margin-top: 2px; }
-.ow-panel .ow-hd-actions { display: flex; align-items: center; gap: 6px; user-select: none; }
+.ow-panel .ow-hd-actions { display: flex; align-items: center; gap: var(--ow-s2); user-select: none; }
 .ow-panel .ow-lang, .ow-panel .ow-close {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 26px; height: 26px; padding: 0 8px;
-  font-size: 11px; font-weight: 600; border-radius: 8px;
+  min-width: 26px; height: 26px; padding: 0 var(--ow-s3);
+  font-size: 11px; font-weight: 600; border-radius: var(--ow-r-xs);
   color: var(--dsw-alias-label-secondary, #9ca3af); cursor: pointer;
-  border: 1px solid transparent; transition: background .15s ease, color .15s ease, border-color .15s ease;
+  border: 1px solid transparent;
+  transition: background var(--ow-dur) ease, color var(--ow-dur) ease, border-color var(--ow-dur) ease;
 }
 .ow-panel .ow-lang { letter-spacing: .04em; }
 .ow-panel .ow-close { font-size: 15px; line-height: 1; }
@@ -121,23 +137,25 @@
 }
 .ow-panel .ow-lang:focus-visible, .ow-panel .ow-close:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-acc) 55%, transparent); outline-offset: 1px; }
 
-/* ---- body / sections ---- */
-.ow-panel .ow-body { flex: 1 0 auto; min-width: 0; padding: 6px 16px 20px; }
-.ow-panel .ow-sec { margin-top: 16px; }
-/* One page at a time. Before this the seven sections were stacked into a single
- * 2,300px column, and reaching the model table meant scrolling past everything. */
+/* ---- body / pages ----
+ * One page at a time; .ow-sec is the page, .ow-body is its scroll area. Vertical
+ * rhythm lives here: 16px between the sub-page header and the first block, and
+ * 12px between blocks inside a card. */
+.ow-panel .ow-body { flex: 1 0 auto; min-width: 0; padding: var(--ow-s3) var(--ow-s5) var(--ow-s6); }
+.ow-panel .ow-sec { margin-top: var(--ow-s5); }
+.ow-panel .ow-sec:first-child { margin-top: var(--ow-s2); }
 .ow-panel .ow-sec[hidden] { display: none; }
 
 /* ---- sub-page header ----
  * The back button is the only way off a page, so it is a real 28px target, not a
  * text link: at 468px a link is a 4mm hit area. */
-.ow-panel .ow-subh { display: flex; align-items: center; gap: 6px; margin: 2px 0 10px; }
+.ow-panel .ow-subh { display: flex; align-items: center; gap: var(--ow-s2); margin: var(--ow-s1) 0 var(--ow-s4); }
 .ow-panel .ow-back {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; padding: 0; flex: 0 0 auto; border-radius: 8px;
+  width: 28px; height: 28px; padding: 0; flex: 0 0 auto; border-radius: var(--ow-r-xs);
   background: transparent; color: var(--dsw-alias-label-secondary, #9ca3af);
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22)); cursor: pointer;
-  transition: background .15s ease, color .15s ease, border-color .15s ease;
+  transition: background var(--ow-dur) ease, color var(--ow-dur) ease, border-color var(--ow-dur) ease;
 }
 .ow-panel .ow-back:hover {
   color: var(--dsw-alias-label-primary, #fff);
@@ -148,25 +166,64 @@
 .ow-panel .ow-back .ow-ic { width: 15px; height: 15px; margin: 0; }
 .ow-panel .ow-subh .ow-sec-h { margin: 0; }
 
+/* Section eyebrow: icon + tiny uppercase label, tinted with the per-section hue. */
+.ow-panel .ow-sec-h {
+  display: flex; align-items: center; gap: var(--ow-s2);
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
+  color: color-mix(in srgb, var(--ow-hc, #9aa3b2) 58%, var(--dsw-alias-label-secondary, #9ca3af));
+  margin: 0 var(--ow-s1) var(--ow-s3);
+}
+.ow-panel .ow-sec-h .ow-ic {
+  width: 14px; height: 14px; flex: 0 0 auto;
+  color: color-mix(in srgb, var(--ow-hc, currentColor) 80%, var(--dsw-alias-label-primary, #e5e7eb));
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ow-hc, transparent) 40%, transparent));
+}
+
+/* Tabler icons (inlined SVG, stroke = currentColor). */
+.ow-panel .ow-ic { width: 13px; height: 13px; flex: 0 0 auto; vertical-align: -2px; margin-right: var(--ow-s1); opacity: .92; }
+.ow-panel .ow-btn .ow-ic, .ow-panel .ow-log-btn .ow-ic { width: 13px; height: 13px; margin-right: 0; }
+
+/* ---- card surface ---- */
+.ow-panel .ow-card {
+  position: relative;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(255,255,255,.06)) 42%, transparent), transparent 46%),
+    var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .045));
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
+  border-radius: var(--ow-r);
+  padding: var(--ow-s5);
+  box-shadow: var(--ow-shadow-sm), inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-label-primary, #fff) 5%, transparent);
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+/* minimal utility helpers (still part of the markup contract) */
+.ow-panel .ow-flex { display: flex; align-items: center; }
+.ow-panel .ow-flex-col { display: flex; flex-direction: column; }
+.ow-panel .ow-gap { gap: var(--ow-s3); }
+.ow-panel .ow-wrap { flex-wrap: wrap; }
+.ow-panel .ow-between { justify-content: space-between; }
+.ow-panel .ow-grow { flex: 1 1 auto; min-width: 0; }
+.ow-panel .ow-mt { margin-top: var(--ow-s3); }
+.ow-panel .ow-end { justify-content: flex-end; }
+
 /* ---- overview: state, today's numbers, and the doors ----
  * The overview answers "is it up?" and "where do I go next?" without scrolling;
  * the tiles are the navigation. Everything that used to be a section header in one
- * long column is now a target at least 72px tall. */
-.ow-panel .ow-card.ow-hero { padding: 13px 14px; }
-.ow-panel .ow-hero { display: flex; flex-direction: column; gap: 11px; }
-.ow-panel .ow-hero-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+ * long column is now a target at least 60px tall. */
+.ow-panel .ow-hero { display: flex; flex-direction: column; gap: var(--ow-s4); }
+.ow-panel .ow-hero-top { display: flex; align-items: center; gap: var(--ow-s3); flex-wrap: wrap; }
 .ow-panel .ow-hero-top .ow-status-actions { margin-left: auto; }
-.ow-panel .ow-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 7px; }
+.ow-panel .ow-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: var(--ow-s3); }
 .ow-panel .ow-kpi {
-  padding: 7px 8px; border-radius: 9px;
+  padding: var(--ow-s3) var(--ow-s3); border-radius: var(--ow-r-xs);
   background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 5%, transparent);
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .16));
 }
 .ow-panel .ow-kpi b { display: block; font-size: 15px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ow-panel .ow-kpi span { font-size: 10px; color: var(--dsw-alias-label-secondary, #9ca3af); }
 
-.ow-panel .ow-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
-/* The two pages a reader comes here for get a full row: their one-line summaries
+.ow-panel .ow-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ow-s3); margin-top: var(--ow-s4); }
+/* The three pages a reader comes here for get a full row: their one-line summaries
  * do not fit a half-width tile, and a truncated summary is not a summary. */
 .ow-panel .ow-tile[data-view="usage"],
 .ow-panel .ow-tile[data-view="models"],
@@ -176,15 +233,15 @@
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) 14px;
   grid-template-areas: "ic tx go";
-  align-items: center; gap: 0 10px;
-  min-height: 58px; padding: 11px; text-align: left; cursor: pointer;
+  align-items: center; gap: 0 var(--ow-s4);
+  min-height: 60px; padding: var(--ow-s4); text-align: left; cursor: pointer;
   color: inherit; font: inherit;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--ow-tc) 10%, transparent), transparent 70%),
     var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .045));
   border: 1px solid color-mix(in srgb, var(--ow-tc) 22%, var(--dsw-alias-border-l1, rgba(128, 128, 128, .22)));
-  border-radius: 12px;
-  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  border-radius: var(--ow-r);
+  transition: transform var(--ow-dur) ease, border-color var(--ow-dur) ease, background var(--ow-dur) ease;
 }
 .ow-panel .ow-tile:hover {
   transform: translateY(-1px);
@@ -192,7 +249,7 @@
 }
 .ow-panel .ow-tile:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-tc) 60%, transparent); outline-offset: 1px; }
 .ow-panel .ow-tile-ic {
-  grid-area: ic; width: 34px; height: 34px; border-radius: 10px;
+  grid-area: ic; width: 34px; height: 34px; border-radius: var(--ow-r-sm);
   display: inline-flex; align-items: center; justify-content: center;
   color: var(--ow-tc);
   background: color-mix(in srgb, var(--ow-tc) 15%, transparent);
@@ -212,51 +269,11 @@
 .ow-panel .ow-tile-go { grid-area: go; color: var(--dsw-alias-label-secondary, #9ca3af); }
 .ow-panel .ow-tile-go .ow-ic { width: 14px; height: 14px; margin: 0; }
 
-/* Section eyebrow: icon + tiny uppercase label, tinted with the per-section hue. */
-.ow-panel .ow-sec-h {
-  display: flex; align-items: center; gap: 7px;
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
-  color: color-mix(in srgb, var(--ow-hc, #9aa3b2) 58%, var(--dsw-alias-label-secondary, #9ca3af));
-  margin: 0 4px 9px;
-}
-.ow-panel .ow-sec-h .ow-ic {
-  width: 14px; height: 14px; flex: 0 0 auto;
-  color: color-mix(in srgb, var(--ow-hc, currentColor) 80%, var(--dsw-alias-label-primary, #e5e7eb));
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ow-hc, transparent) 40%, transparent));
-}
-
-/* Tabler icons (inlined SVG, stroke = currentColor): 13px glyphs in buttons. */
-.ow-panel .ow-ic { width: 13px; height: 13px; flex: 0 0 auto; vertical-align: -2px; margin-right: 5px; opacity: .92; }
-.ow-panel .ow-btn .ow-ic, .ow-panel .ow-log-btn .ow-ic { width: 13px; height: 13px; }
-
-/* ---- cards ---- */
-.ow-panel .ow-card {
-  position: relative;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(255,255,255,.06)) 42%, transparent), transparent 46%),
-    var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .045));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
-  border-radius: var(--ow-r);
-  padding: 15px 16px;
-  box-shadow: var(--ow-shadow-sm), inset 0 1px 0 color-mix(in srgb, var(--dsw-alias-label-primary, #fff) 5%, transparent);
-  transition: border-color .2s ease, box-shadow .2s ease;
-}
-
-/* minimal utility helpers (still part of the markup contract) */
-.ow-panel .ow-flex { display: flex; align-items: center; }
-.ow-panel .ow-flex-col { display: flex; flex-direction: column; }
-.ow-panel .ow-gap { gap: 8px; }
-.ow-panel .ow-wrap { flex-wrap: wrap; }
-.ow-panel .ow-between { justify-content: space-between; }
-.ow-panel .ow-grow { flex: 1 1 auto; min-width: 0; }
-.ow-panel .ow-mt { margin-top: 8px; }
-.ow-panel .ow-end { justify-content: flex-end; }
-
-/* ---- status ---- */
-.ow-panel .ow-status { display: flex; flex-direction: column; gap: 12px; }
+/* ---- status + meta ---- */
+.ow-panel .ow-status { display: flex; flex-direction: column; gap: var(--ow-s4); }
 .ow-panel .ow-state {
-  display: inline-flex; align-items: center; gap: 9px;
-  padding: 7px 12px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: var(--ow-s3);
+  padding: var(--ow-s2) var(--ow-s4); border-radius: var(--ow-r-pill);
   background: color-mix(in srgb, var(--ow-state, var(--dsw-alias-label-secondary)) 9%, transparent);
   border: 1px solid color-mix(in srgb, var(--ow-state, var(--dsw-alias-label-secondary)) 26%, transparent);
 }
@@ -277,16 +294,16 @@
 .ow-panel .ow-state-lbl.warn { color: var(--dsw-alias-state-warn-primary, #f59e0b); }
 .ow-panel .ow-state-lbl.err { color: var(--dsw-alias-state-error-primary, #f87171); }
 .ow-panel .ow-state-lbl.dim { color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-status-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.ow-panel .ow-status-actions { display: flex; gap: var(--ow-s3); flex-wrap: wrap; margin-left: auto; }
 /* Why a control is unavailable, printed next to it. A greyed button with no
  * explanation is a dead end: the reason has to be readable without hovering. */
 .ow-panel .ow-block-reason {
   flex: 1 1 100%; font-size: 11px; line-height: 1.5; margin-top: 2px;
   color: var(--dsw-alias-state-warn-primary, #f59e0b);
 }
-.ow-panel .ow-diag-install .ow-block-reason { margin-top: 6px; }
+.ow-panel .ow-diag-install .ow-block-reason { margin-top: var(--ow-s2); }
 .ow-panel .ow-meta {
-  display: flex; flex-wrap: wrap; gap: 4px 10px;
+  display: flex; flex-wrap: wrap; gap: var(--ow-s1) var(--ow-s4);
   font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary, #9ca3af);
   padding: 0 2px;
 }
@@ -294,18 +311,18 @@
 /* ---- sticky notice bar (transient system messages) ---- */
 .ow-panel .ow-notice {
   position: sticky; top: var(--ow-hd-h); z-index: 5; flex: 0 0 auto;
-  padding: 10px 16px 0; margin-bottom: -4px;
+  padding: var(--ow-s3) var(--ow-s5) 0; margin-bottom: -4px;
   background: color-mix(in srgb, var(--dsw-specific-sidebar-fill, #17181c) 84%, transparent);
   backdrop-filter: blur(14px) saturate(1.25); -webkit-backdrop-filter: blur(14px) saturate(1.25);
 }
 
 /* One shared notification look for every message: icon chip + tinted surface,
- * four severities. NOTE: no entrance animation here — the notice is re-rendered
+ * four severities. NOTE: no entrance animation here - the notice is re-rendered
  * by the 3s poll, so a per-render animation would replay and flicker. */
 .ow-panel .ow-note {
-  display: flex; gap: 9px; align-items: flex-start;
+  display: flex; gap: var(--ow-s3); align-items: flex-start;
   font-size: 12px; line-height: 1.55;
-  padding: 9px 11px; border-radius: var(--ow-r-sm);
+  padding: var(--ow-s3) var(--ow-s4); border-radius: var(--ow-r-sm);
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .28));
 }
 .ow-panel .ow-note-ic {
@@ -339,11 +356,11 @@
 .ow-panel.ow-dark .ow-note-info { --ow-info: var(--dsw-static-blue-400, #60a5fa); }
 .ow-panel.ow-light .ow-note-info { --ow-info: var(--dsw-static-blue-600, #2563eb); }
 
-/* ---- buttons ---- */
+/* ---- buttons (one shape; ghost/danger differ only by colour) ---- */
 .ow-panel .ow-btn {
   position: relative;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 34px; padding: 0 15px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ow-s2);
+  min-height: 34px; padding: 0 var(--ow-s5);
   font: 600 12px/1 var(--ow-font);
   color: var(--dsw-alias-brand-primary, #e5e7eb);
   background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent), color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent));
@@ -380,49 +397,144 @@
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 62%, transparent);
   filter: none;
 }
+/* Compact button: fold-line actions (copy, CSV, follow). Same surface and focus
+ * ring as .ow-btn, one size down - it used to be a mono-font one-off. */
+.ow-panel .ow-log-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ow-s1);
+  min-height: 26px; padding: 0 var(--ow-s3);
+  font: 600 11px/1 var(--ow-font);
+  border-radius: var(--ow-r-xs); cursor: pointer; background: transparent;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .3));
+  transition: background var(--ow-dur) ease, color var(--ow-dur) ease, border-color var(--ow-dur) ease;
+}
+.ow-panel .ow-log-btn:hover { background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .14)); color: var(--dsw-alias-label-primary, #fff); }
+.ow-panel .ow-log-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-acc) 60%, transparent); outline-offset: 2px; }
+.ow-panel .ow-log-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ow-panel .ow-log-btn.on {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, transparent);
+}
+
+/* ---- tags: one pill geometry for chips, badges, counts and markers ----
+ * Colour is the only thing a variant changes; size and padding come from here. */
+.ow-panel .ow-chip,
+.ow-panel .ow-badge,
+.ow-panel .ow-req-tag,
+.ow-panel .ow-guide-n,
+.ow-panel .ow-locked-tag {
+  display: inline-flex; align-items: center; gap: var(--ow-s1);
+  padding: 2px var(--ow-s3); border-radius: var(--ow-r-pill);
+  font-size: 10.5px; font-weight: 600; line-height: 1.6; letter-spacing: .01em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--dsw-alias-label-secondary, #9ca3af);
+  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 8%, transparent);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
+}
+.ow-panel .ow-chip.ok, .ow-panel .ow-badge.ok {
+  color: var(--dsw-alias-state-success-primary, #34d399);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #34d399) 10%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #34d399) 26%, transparent);
+}
+.ow-panel .ow-chip.warn, .ow-panel .ow-badge.warn, .ow-panel .ow-req-tag {
+  color: var(--dsw-alias-state-warn-primary, #fbbf24);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #fbbf24) 10%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #fbbf24) 26%, transparent);
+}
+.ow-panel .ow-req-tag:empty { display: none; }
+.ow-panel .ow-guide-n { min-width: 18px; justify-content: center; padding: 0 var(--ow-s2); }
+.ow-panel .ow-locked-tag { font-weight: 500; color: var(--dsw-alias-text-2, #9aa0a6); }
+
+/* ---- fold: the one collapsible block ----
+ * Price table, request list, process log and endpoint reference all use this.
+ * Same row height, same chevron, same 180ms rotation, same body surface: before
+ * this each of the four carried its own copy, which is how their gaps drifted
+ * (4px vs 6px) and why the request fold never played its transition at all. */
+.ow-panel .ow-fold { margin-top: var(--ow-s4); }
+.ow-panel .ow-fold > summary {
+  display: flex; align-items: center; gap: var(--ow-s2);
+  min-height: 36px; box-sizing: border-box; padding: var(--ow-s3) var(--ow-s4);
+  font-size: 12px; color: var(--dsw-alias-label-secondary, #9ca3af);
+  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .25));
+  border-radius: var(--ow-r-sm);
+  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .03));
+  cursor: pointer; user-select: none; list-style: none;
+  transition: background var(--ow-dur) ease, border-color var(--ow-dur) ease, color var(--ow-dur) ease;
+}
+.ow-panel .ow-fold > summary::-webkit-details-marker { display: none; }
+.ow-panel .ow-fold > summary:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
+  border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, .4));
+}
+.ow-panel .ow-fold > summary:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-acc) 60%, transparent); outline-offset: 2px; }
+.ow-panel .ow-fold > summary::before {
+  content: ""; flex: 0 0 auto; width: 5px; height: 5px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transform-origin: 70% 70%;
+  transition: transform .18s var(--ow-ease);
+}
+.ow-panel .ow-fold[open] > summary::before { transform: rotate(45deg); }
+.ow-panel .ow-fold > summary .ow-log-sum-lbl { flex: 1 1 auto; min-width: 0; }
+.ow-panel .ow-fold > summary > .ow-flex { flex: 1 1 auto; min-width: 0; }
+.ow-panel .ow-fold > summary .ow-badge { flex: 0 0 auto; }
+.ow-panel .ow-fold > summary .ow-log-btn { flex: 0 0 auto; }
+.ow-panel .ow-fold-body {
+  margin-top: var(--ow-s3); padding: var(--ow-s4);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .3)) 55%, transparent);
+  border-radius: var(--ow-r-sm);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-background-primary, #000));
+}
+/* Inline variant: reference material as a pill, still with the same chevron. */
+.ow-panel .ow-fold-pill { margin: var(--ow-s1) 0 var(--ow-s4); }
+.ow-panel .ow-fold-pill > summary {
+  display: inline-flex; min-height: 0; padding: var(--ow-s1) var(--ow-s3);
+  gap: var(--ow-s2); border-radius: var(--ow-r-pill); font-size: 11px;
+}
+.ow-panel .ow-fold-pill > summary::before { width: 4px; height: 4px; }
+.ow-panel .ow-fold-pill[open] > summary { color: var(--dsw-alias-label-primary, #e5e7eb); border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, .4)); }
 
 /* ---- diagnostics ---- */
-.ow-panel .ow-diag { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; }
-.ow-panel .ow-diag-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.ow-panel .ow-badge {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; letter-spacing: .02em;
-  box-shadow: inset 0 0 0 1px transparent;
-}
-.ow-panel .ow-badge.ok { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); color: var(--dsw-alias-state-success-primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-success-primary) 30%, transparent); }
-.ow-panel .ow-badge.warn { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color: var(--dsw-alias-state-warn-primary); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent); }
-.ow-panel .ow-diag-row { display: flex; align-items: baseline; gap: 6px; }
+.ow-panel .ow-diag { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ow-s3) var(--ow-s4); font-size: 12px; }
+.ow-panel .ow-diag-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--ow-s1) var(--ow-s5); }
+.ow-panel .ow-diag-row { display: flex; align-items: baseline; gap: var(--ow-s2); }
 .ow-panel .ow-diag-row .ow-k { color: var(--dsw-alias-label-secondary, #9ca3af); }
 .ow-panel .ow-diag-row b.ok { color: var(--dsw-alias-state-success-primary); font-weight: 600; }
 .ow-panel .ow-diag-row b.err { color: var(--dsw-alias-state-error-primary); font-weight: 600; }
 .ow-panel .ow-diag-path { flex-basis: 100%; font-size: 11px; word-break: break-all; color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-diag-note { margin-top: 8px; width: 100%; }
-.ow-panel .ow-diag-install { flex-basis: 100%; margin-top: 10px; }
-.ow-panel .ow-diag-install .ow-hint { margin-top: 6px; }
+.ow-panel .ow-diag-note { margin-top: var(--ow-s3); width: 100%; }
+.ow-panel .ow-diag-install { flex-basis: 100%; margin-top: var(--ow-s4); }
+.ow-panel .ow-diag-install .ow-hint { margin-top: var(--ow-s2); }
 
-/* ---- config form ---- */
-.ow-panel .ow-field { margin-bottom: 13px; }
-.ow-panel .ow-field label { display: block; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary, #9ca3af); margin-bottom: 6px; }
-.ow-panel .ow-field input[type=text] {
-  width: 100%; box-sizing: border-box; padding: 9px 11px; font: 500 12.5px var(--ow-font);
+/* ---- fields: one input surface everywhere ---- */
+.ow-panel .ow-field { margin-bottom: var(--ow-s4); }
+.ow-panel .ow-field label { display: block; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary, #9ca3af); margin-bottom: var(--ow-s2); }
+.ow-panel .ow-field input[type=text],
+.ow-panel .ow-price-in,
+.ow-panel .ow-price-cur {
+  box-sizing: border-box;
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0,0,0,.35)) 72%, transparent);
   color: var(--dsw-alias-label-primary, #e5e7eb);
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .35));
-  border-radius: var(--ow-r-sm);
-  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+  border-radius: var(--ow-r-xs);
+  transition: border-color var(--ow-dur) ease, box-shadow var(--ow-dur) ease, background var(--ow-dur) ease;
 }
+.ow-panel .ow-field input[type=text] { width: 100%; padding: var(--ow-s3) var(--ow-s3); font: 500 12.5px var(--ow-font); border-radius: var(--ow-r-sm); }
 .ow-panel .ow-field input[type=text]::placeholder { color: color-mix(in srgb, var(--dsw-alias-label-secondary) 65%, transparent); }
-.ow-panel .ow-field input[type=text]:focus {
+.ow-panel .ow-field input[type=text]:focus,
+.ow-panel .ow-price-in:focus,
+.ow-panel .ow-price-cur:focus {
+  outline: none;
   border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
-  outline: none; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0,0,0,.35)) 55%, transparent);
 }
-.ow-panel .ow-hint { font-size: 11px; color: var(--dsw-alias-label-secondary, #9ca3af); margin-top: 5px; }
-.ow-panel .ow-grid2 { display: grid; grid-template-columns: 1fr 118px; gap: 12px; }
-.ow-panel .ow-switch-row { font-size: 12px; cursor: pointer; margin-top: 4px; color: var(--dsw-alias-label-primary); user-select: none; gap: 9px; }
+.ow-panel .ow-field input[type=text]:focus { background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0,0,0,.35)) 55%, transparent); }
+.ow-panel .ow-hint { font-size: 11px; color: var(--dsw-alias-label-secondary, #9ca3af); margin-top: var(--ow-s1); }
+.ow-panel .ow-grid2 { display: grid; grid-template-columns: 1fr 118px; gap: var(--ow-s4); }
+.ow-panel .ow-switch-row { font-size: 12px; cursor: pointer; margin-top: var(--ow-s1); color: var(--dsw-alias-label-primary); user-select: none; gap: var(--ow-s3); }
 .ow-panel .ow-switch-row input { display: none; }
 .ow-panel .ow-switch {
-  position: relative; width: 36px; height: 20px; flex: 0 0 auto; border-radius: 999px;
+  position: relative; width: 36px; height: 20px; flex: 0 0 auto; border-radius: var(--ow-r-pill);
   background: var(--ow-swoff, #3E3E3F); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
   transition: background .18s ease;
 }
@@ -436,12 +548,11 @@
 .ow-panel .ow-switch-row input:checked + .ow-switch::after { transform: translateX(16px); }
 .ow-panel.ow-dark .ow-switch { --ow-swoff: #3E3E3F; --ow-swon: #F9FAFB; --ow-swk: #0F1115; }
 .ow-panel.ow-light .ow-switch { --ow-swoff: #E5E7EB; --ow-swon: #0F1115; --ow-swk: #FFFFFF; }
-/* scanning buttons side by side instead of stacked */
-.ow-panel .ow-scan-row { margin: 15px 0 0; }
-.ow-panel .ow-scan-row .ow-flex { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ow-panel .ow-scan-row { margin: var(--ow-s5) 0 0; }
+.ow-panel .ow-scan-row .ow-flex { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ow-s3); }
 .ow-panel .ow-scan-row .ow-btn { width: 100%; }
-.ow-panel .ow-config-foot { margin-top: 15px; }
-.ow-panel .ow-confirm-row { margin: 0 0 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ow-panel .ow-config-foot { margin-top: var(--ow-s5); }
+.ow-panel .ow-confirm-row { margin: 0 0 var(--ow-s4); display: flex; align-items: center; gap: var(--ow-s4); flex-wrap: wrap; }
 .ow-panel .ow-confirm-row .ow-hint { margin: 0; flex: 1 1 200px; }
 
 /* A field the plugin settings row owns: visibly not editable here, with the reason
@@ -449,56 +560,58 @@
 .ow-panel .ow-field-locked input,
 .ow-panel .ow-field-locked.ow-switch-row { opacity: .62; cursor: not-allowed; }
 .ow-panel .ow-field-locked input { cursor: not-allowed; }
-.ow-panel .ow-locked-tag {
-  display: inline-block; margin-left: 8px; padding: 1px 6px;
-  border-radius: 999px; font-size: 10px; font-weight: 500;
-  letter-spacing: .01em; white-space: nowrap;
-  color: var(--dsw-alias-text-2, #9aa0a6);
-  background: color-mix(in srgb, var(--dsw-alias-text-2, #9aa0a6) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-text-2, #9aa0a6) 26%, transparent);
-  vertical-align: 1px;
-}
+.ow-panel .ow-locked-tag { margin-left: var(--ow-s3); vertical-align: 1px; }
 
-/* ---- segmented range tabs ---- */
-.ow-panel .ow-tabs {
-  display: inline-flex; gap: 2px; padding: 3px;
+/* ---- tabs: one segmented control (range picker, snippet picker) ---- */
+.ow-panel .ow-tabs,
+.ow-panel .ow-snip-tabs {
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 3px;
   border-radius: calc(var(--ow-r-sm) + 1px);
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .3)) 78%, transparent);
   border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
-  margin-bottom: 14px; user-select: none;
+  user-select: none;
 }
-.ow-panel .ow-tab {
+.ow-panel .ow-tabs { display: inline-flex; margin-bottom: var(--ow-s4); }
+.ow-panel .ow-snip-tabs { margin: 0 0 var(--ow-s3); }
+.ow-panel .ow-tab,
+.ow-panel .ow-snip-tab {
   border: 1px solid transparent; background: transparent;
   color: var(--dsw-alias-label-secondary, #9ca3af);
-  font: 600 12px/1 var(--ow-font); padding: 6px 12px; border-radius: var(--ow-r-xs);
+  font: 600 12px/1 var(--ow-font); padding: var(--ow-s2) var(--ow-s4); border-radius: var(--ow-r-xs);
   cursor: pointer;
-  transition: color .16s ease, background .16s ease, box-shadow .16s ease;
+  transition: color var(--ow-dur) ease, background var(--ow-dur) ease, box-shadow var(--ow-dur) ease;
 }
-.ow-panel .ow-tab:not(.on):hover { color: var(--dsw-alias-label-primary, #e5e7eb); background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); }
-.ow-panel .ow-tab.on {
+.ow-panel .ow-tab:not(.on):hover,
+.ow-panel .ow-snip-tab:not(.on):hover {
+  color: var(--dsw-alias-label-primary, #e5e7eb);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+}
+.ow-panel .ow-tab.on,
+.ow-panel .ow-snip-tab.on {
   color: var(--dsw-alias-brand-primary);
   background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent), color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent), var(--ow-shadow-sm);
 }
-.ow-panel .ow-tab:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-acc) 55%, transparent); outline-offset: 1px; }
+.ow-panel .ow-tab:focus-visible,
+.ow-panel .ow-snip-tab:focus-visible { outline: 2px solid color-mix(in srgb, var(--ow-acc) 55%, transparent); outline-offset: 1px; }
 
 /* The two honesty notes (unknown / stale) sit above the stats they qualify, so
  * they read as a caption on the numbers rather than a separate alert box. */
-.ow-panel .ow-usage .ow-note { margin: 0 0 12px; }
+.ow-panel .ow-usage .ow-note { margin: 0 0 var(--ow-s4); }
 .ow-panel .ow-usage .ow-note:last-child { margin-bottom: 0; }
 
 /* ---- metric cards ----
  * auto-fit keeps any card count (3-7) looking like a clean grid in 468px. */
-.ow-panel .ow-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 10px 8px; margin-bottom: 16px; }
+.ow-panel .ow-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: var(--ow-s3); margin-bottom: var(--ow-s5); }
 .ow-panel .ow-stat {
   position: relative; overflow: hidden;
-  padding: 10px 12px; border-radius: var(--ow-r-sm);
+  padding: var(--ow-s3) var(--ow-s4); border-radius: var(--ow-r-sm);
   background: color-mix(in srgb, var(--ow-sc, var(--dsw-alias-label-secondary)) 7%, transparent);
   border: 1px solid color-mix(in srgb, var(--ow-sc, var(--dsw-alias-label-secondary)) 17%, transparent);
-  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+  transition: transform var(--ow-dur) ease, border-color var(--ow-dur) ease, background var(--ow-dur) ease;
 }
 .ow-panel .ow-stat::before {
-  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 2.5px; border-radius: 2px;
+  content: ""; position: absolute; left: 0; top: var(--ow-s3); bottom: var(--ow-s3); width: 2.5px; border-radius: 2px;
   background: linear-gradient(180deg, var(--ow-sc, var(--dsw-alias-label-secondary)), transparent 130%);
   opacity: .8;
 }
@@ -517,10 +630,10 @@
 }
 
 /* ---- per-model share bars ---- */
-.ow-panel .ow-mbar-list { margin-top: 4px; }
-.ow-panel .ow-mbar { padding: 9px 2px 10px; }
+.ow-panel .ow-mbar-list { margin-top: var(--ow-s1); }
+.ow-panel .ow-mbar { padding: var(--ow-s3) 2px; }
 .ow-panel .ow-mbar + .ow-mbar { border-top: 1px dashed var(--dsw-alias-border-l1, rgba(128, 128, 128, .16)); }
-.ow-panel .ow-mbar-top { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; }
+.ow-panel .ow-mbar-top { display: flex; align-items: baseline; gap: var(--ow-s3); font-size: 11.5px; }
 .ow-panel .ow-mbar-nm {
   flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-weight: 650; color: var(--dsw-alias-label-primary, #e5e7eb);
@@ -528,104 +641,46 @@
 .ow-panel .ow-mbar-tk { color: var(--dsw-alias-label-primary, #e5e7eb); font-weight: 600; font-variant-numeric: tabular-nums; }
 .ow-panel .ow-mbar-pct { width: 38px; text-align: right; font-size: 10.5px; color: var(--dsw-alias-label-secondary, #9ca3af); font-variant-numeric: tabular-nums; }
 .ow-panel .ow-mbar-track {
-  height: 6px; margin-top: 6px; border-radius: 999px; overflow: hidden;
+  height: 6px; margin-top: var(--ow-s2); border-radius: var(--ow-r-pill); overflow: hidden;
   background: color-mix(in srgb, var(--dsw-alias-border-l2, rgba(128, 128, 128, .22)) 60%, transparent);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, .16);
 }
 .ow-panel .ow-mbar-fill {
-  height: 100%; border-radius: 999px;
+  height: 100%; border-radius: var(--ow-r-pill);
   background: linear-gradient(90deg, color-mix(in srgb, var(--ow-bar, var(--dsw-alias-brand-primary)) 75%, transparent), var(--ow-bar, var(--dsw-alias-brand-primary)));
   box-shadow: 0 0 8px color-mix(in srgb, var(--ow-bar, var(--dsw-alias-brand-primary)) 42%, transparent);
-  transition: width .35s cubic-bezier(.16, 1, .3, 1);
+  transition: width .35s var(--ow-ease);
 }
 
-/* ---- price table editor ---- */
-/* Collapsible like the process log: a chevroned fold line on top, the table
- * lives inside .ow-price-body and is hidden until expanded (default closed). */
-.ow-panel .ow-price { margin-top: 14px; }
-.ow-panel .ow-price summary {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--dsw-alias-label-secondary, #9ca3af); cursor: pointer;
-  padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .25)); border-radius: var(--ow-r-sm);
-  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .03));
-  user-select: none; list-style: none;
-  transition: background .16s ease, border-color .16s ease;
+/* ---- price table (inside .ow-fold) ---- */
+.ow-panel .ow-price-h { display: flex; align-items: center; justify-content: space-between; gap: var(--ow-s3); margin-bottom: var(--ow-s3); }
+.ow-panel .ow-price-cur { width: 58px; padding: var(--ow-s1) var(--ow-s3); font-size: 11.5px; text-align: center; }
+.ow-panel .ow-price-cols {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: var(--ow-s2); font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--dsw-alias-label-secondary, #9ca3af); margin-bottom: var(--ow-s1);
 }
-.ow-panel .ow-price summary::-webkit-details-marker { display: none; }
-.ow-panel .ow-price summary:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
-.ow-panel .ow-price summary::before {
-  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 4px 0 1px;
-  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
-  transform: rotate(-45deg); transform-origin: 75% 75%;
-  transition: transform .18s ease;
-}
-.ow-panel .ow-price[open] summary::before { transform: rotate(45deg); }
-.ow-panel .ow-price summary .ow-log-sum-lbl { flex: 1 1 auto; min-width: 0; }
-.ow-panel .ow-price summary .ow-badge { flex: 0 0 auto; padding: 2px 8px; font-size: 10px; }
-.ow-panel .ow-price-body {
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .3)) 55%, transparent);
-  border-radius: var(--ow-r-sm); margin-top: 8px; padding: 10px 11px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-background-primary, #000));
-}
-.ow-panel .ow-price-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
-.ow-panel .ow-price-cur {
-  width: 58px; box-sizing: border-box; padding: 4px 8px; font-size: 11.5px; text-align: center;
-  border-radius: var(--ow-r-xs); border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, .28));
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #000) 55%, transparent); color: inherit;
-  transition: border-color .16s ease, box-shadow .16s ease;
-}
-.ow-panel .ow-price-cols { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 6px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--dsw-alias-label-secondary, #9ca3af); margin-bottom: 5px; }
 .ow-panel .ow-price-cols span:not(:first-child) { text-align: right; }
-.ow-panel .ow-price-row { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 6px; align-items: center; padding: 3px 4px; margin: 0 -4px; border-radius: 6px; }
+.ow-panel .ow-price-row {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: var(--ow-s2); align-items: center; padding: 3px var(--ow-s1); margin: 0 calc(var(--ow-s1) * -1);
+  border-radius: var(--ow-r-xs);
+}
 .ow-panel .ow-price-row:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent); }
 .ow-panel .ow-price-nm { font-size: 11px; font-weight: 500; color: var(--dsw-alias-label-primary, #e5e7eb); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ow-panel .ow-price-in {
-  width: 100%; min-width: 0; box-sizing: border-box; padding: 4px 7px; font-size: 11px; text-align: right;
-  border-radius: var(--ow-r-xs); border: 1px solid var(--dsw-alias-border-l2, rgba(128, 128, 128, .28));
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #000) 55%, transparent); color: inherit;
-  font-variant-numeric: tabular-nums;
-  transition: border-color .16s ease, box-shadow .16s ease;
+  width: 100%; min-width: 0; padding: var(--ow-s1) var(--ow-s2);
+  font-size: 11px; text-align: right; font-variant-numeric: tabular-nums;
 }
-.ow-panel .ow-price-in:focus {
-  outline: none; border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
-}
-.ow-panel .ow-price-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
-.ow-panel .ow-price-foot .ow-hint { flex: 1 1 auto; }
+.ow-panel .ow-price-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--ow-s3); margin-top: var(--ow-s4); }
+.ow-panel .ow-price-foot .ow-hint { flex: 1 1 auto; margin: 0; }
 .ow-panel .ow-price-foot .ow-btn { flex: 0 0 auto; }
 
-/* ---- per-request detail ---- */
-/* Same fold-line language as the price table and the log, so the three folded
- * blocks in the panel read as one family rather than three widgets. */
-.ow-panel .ow-req { margin-top: 14px; }
-.ow-panel .ow-req summary {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 12px; color: var(--dsw-alias-label-secondary, #9ca3af); cursor: pointer;
-  padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .25)); border-radius: var(--ow-r-sm);
-  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .03));
-  user-select: none; list-style: none;
-  transition: background .16s ease, border-color .16s ease;
-}
-.ow-panel .ow-req summary::-webkit-details-marker { display: none; }
-.ow-panel .ow-req summary:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
-.ow-panel .ow-req summary::before {
-  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 4px 0 1px;
-  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
-  transform: rotate(-45deg); transform-origin: 75% 75%;
-  transition: transform .18s ease;
-}
-.ow-panel .ow-req[open] summary::before { transform: rotate(45deg); }
-.ow-panel .ow-req summary .ow-log-sum-lbl { flex: 1 1 auto; min-width: 0; }
-.ow-panel .ow-req summary .ow-log-btn { flex: 0 0 auto; }
-.ow-panel .ow-req-body {
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .3)) 55%, transparent);
-  border-radius: var(--ow-r-sm); margin-top: 8px; padding: 8px 11px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-background-primary, #000));
-}
+/* ---- per-request detail (inside .ow-fold) ---- */
 .ow-panel .ow-req-list { max-height: 320px; overflow-y: auto; }
 .ow-panel .ow-req-row {
   display: grid; grid-template-columns: 58px minmax(0, 1fr) 48px auto 62px;
-  gap: 6px; align-items: baseline; padding: 3px 2px;
+  gap: var(--ow-s2); align-items: baseline; padding: 3px 2px;
   font-size: 11px; font-variant-numeric: tabular-nums;
   border-bottom: 1px dashed color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .2)) 60%, transparent);
 }
@@ -637,75 +692,36 @@
 /* A cut stream is not a failure row: it produced tokens, so it keeps normal text
  * weight, and only the tag says what happened. */
 .ow-panel .ow-req-cut .ow-req-m { color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-req-tag:empty { display: none; }
-.ow-panel .ow-req-tag {
-  padding: 0 6px; border-radius: 999px; font-size: 9.5px; line-height: 15px; white-space: nowrap;
-  color: var(--dsw-alias-state-warn-primary, #f59e0b);
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary, #f59e0b) 30%, transparent);
-}
 
 /* ---- log ---- */
-.ow-panel .ow-log summary {
-  display: flex; align-items: center; gap: 4px;
-  font-size: 12px; color: var(--dsw-alias-label-secondary, #9ca3af); cursor: pointer;
-  padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .25)); border-radius: var(--ow-r-sm);
-  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, .03));
-  user-select: none; list-style: none;
-  transition: background .16s ease, border-color .16s ease;
-}
-.ow-panel .ow-log summary::-webkit-details-marker { display: none; }
-.ow-panel .ow-log summary:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
-.ow-panel .ow-log summary::before {
-  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin: 0 4px 0 1px;
-  border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
-  transform: rotate(-45deg); transform-origin: 75% 75%;
-  transition: transform .18s ease;
-}
-.ow-panel .ow-log[open] summary::before { transform: rotate(45deg); }
-.ow-panel .ow-log summary > .ow-flex { flex: 1 1 auto; min-width: 0; }
-.ow-panel .ow-log-sum-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ow-panel .ow-log-acts { display: inline-flex; gap: 4px; flex: 0 0 auto; }
-.ow-panel .ow-log-btn {
-  display: inline-flex; align-items: center;
-  font: 500 11px/1 var(--ow-mono); padding: 5px 9px;
-  border-radius: var(--ow-r-xs); cursor: pointer; background: transparent;
-  color: var(--dsw-alias-label-secondary, #9ca3af);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .3));
-  transition: background .15s ease, color .15s ease, border-color .15s ease;
-}
-.ow-panel .ow-log-btn:hover { background: var(--dsw-alias-bg-layer-2, rgba(128, 128, 128, .14)); color: var(--dsw-alias-label-primary, #fff); }
-.ow-panel .ow-log-btn.on {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
-  color: var(--dsw-alias-brand-primary);
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, transparent);
-}
+.ow-panel .ow-log { margin-top: 0; }
+/* The surface (border, radius, margin) is the shared fold body's; a log is denser,
+ * so only the type and the tighter padding are its own. */
 .ow-panel .ow-log-body {
   font-family: var(--ow-mono); font-size: 11px; line-height: 1.6;
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-background-primary, #000));
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .3)) 55%, transparent);
-  border-radius: var(--ow-r-sm); padding: 9px 12px; margin-top: 8px;
+  padding: var(--ow-s3) var(--ow-s4);
   max-height: 210px; overflow: auto;
 }
-.ow-panel .ow-log-line { display: flex; gap: 8px; align-items: baseline; white-space: pre-wrap; word-break: break-word; line-height: 1.6; padding: 1px 0; color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-log-dot { flex: 0 0 auto; width: 5px; height: 5px; border-radius: 50%; margin-top: 6px; background: var(--dsw-alias-border-l2, rgba(128, 128, 128, .5)); }
+.ow-panel .ow-log-acts { display: inline-flex; gap: var(--ow-s1); flex: 0 0 auto; }
+.ow-panel .ow-log-line { display: flex; gap: var(--ow-s3); align-items: baseline; white-space: pre-wrap; word-break: break-word; line-height: 1.6; padding: 1px 0; color: var(--dsw-alias-label-secondary, #9ca3af); }
+.ow-panel .ow-log-dot { flex: 0 0 auto; width: 5px; height: 5px; border-radius: 50%; margin-top: var(--ow-s2); background: var(--dsw-alias-border-l2, rgba(128, 128, 128, .5)); }
 .ow-panel .ow-log-line-warn .ow-log-dot { background: var(--dsw-alias-state-warn-primary); box-shadow: 0 0 7px color-mix(in srgb, var(--dsw-alias-state-warn-primary) 60%, transparent); }
 .ow-panel .ow-log-line-err .ow-log-dot { background: var(--dsw-alias-state-error-primary); box-shadow: 0 0 7px color-mix(in srgb, var(--dsw-alias-state-error-primary) 60%, transparent); }
 .ow-panel .ow-log-line-err .ow-log-txt { color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 84%, var(--dsw-alias-label-primary, #e5e7eb)); }
 .ow-panel .ow-log-line-warn .ow-log-txt { color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 76%, var(--dsw-alias-label-primary, #e5e7eb)); }
 
-.ow-panel .ow-muted { color: var(--dsw-alias-label-secondary, #9ca3af); font-size: 12px; margin: 4px 0; }
-.ow-panel .ow-warn { color: var(--dsw-alias-state-warn-primary, #fbbf24); font-size: 12px; margin: 4px 0; }
+.ow-panel .ow-muted { color: var(--dsw-alias-label-secondary, #9ca3af); font-size: 12px; margin: var(--ow-s1) 0; }
+.ow-panel .ow-warn { color: var(--dsw-alias-state-warn-primary, #fbbf24); font-size: 12px; margin: var(--ow-s1) 0; }
 /* one-line caveat under the stats grid (e.g. "backend does not report cache") */
-.ow-panel .ow-cache-note { margin: -8px 2px 12px; font-size: 11px; line-height: 1.5; }
+.ow-panel .ow-cache-note { margin: calc(var(--ow-s3) * -1) 2px var(--ow-s4); font-size: 11px; line-height: 1.5; }
 
 /* ---- daily trend ----
  * Pure CSS bars: each slot is a fixed-width column and the fill's height is a
  * percentage of the tallest day. A day with no recorded rows gets a hatched slot
  * instead of a zero-height bar, so "nothing was recorded" cannot be misread as
  * "no traffic" - the two look deliberately different. */
-.ow-panel .ow-trend { margin: 14px 0 16px; }
-.ow-panel .ow-trend-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.ow-panel .ow-trend { margin: var(--ow-s5) 0; }
+.ow-panel .ow-trend-h { display: flex; align-items: baseline; gap: var(--ow-s3); margin-bottom: var(--ow-s3); }
 .ow-panel .ow-trend-h .ow-hint { margin: 0; flex: 1 1 auto; text-align: right; }
 .ow-panel .ow-trend-plot { display: flex; align-items: flex-end; gap: 3px; height: 64px; }
 .ow-panel .ow-trend-bar {
@@ -729,52 +745,33 @@
   border: none;
 }
 .ow-panel .ow-trend-axis {
-  display: flex; justify-content: space-between; margin-top: 5px;
+  display: flex; justify-content: space-between; margin-top: var(--ow-s1);
   font-size: 10px; font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-secondary, #9ca3af);
 }
-.ow-panel .ow-trend-gaps { margin: 6px 0 0; }
-.ow-panel .ow-trend-note { margin: 12px 2px 14px; }
+.ow-panel .ow-trend-gaps { margin: var(--ow-s2) 0 0; }
+.ow-panel .ow-trend-note { margin: var(--ow-s4) 2px var(--ow-s5); }
 
 /* ---- model table ----
  * One model per two-line block. At 468px the old five-column grid wrapped every
  * cell; the name and its action share the first line, and the facts sit in chips
  * that wrap on their own instead of being squeezed into fixed columns. */
-.ow-panel .ow-models-card { padding-top: 12px; }
-.ow-panel .ow-models-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ow-panel .ow-models-k { display: flex; align-items: baseline; gap: 5px; }
+.ow-panel .ow-models-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ow-s3); }
+.ow-panel .ow-models-k { display: flex; align-items: baseline; gap: var(--ow-s1); }
 .ow-panel .ow-models-k b { font-size: 20px; line-height: 1; font-variant-numeric: tabular-nums; }
 .ow-panel .ow-models-k span { font-size: 11px; color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-models-hint { margin: 5px 0 10px; }
+.ow-panel .ow-models-hint { margin: var(--ow-s1) 0 var(--ow-s3); }
 .ow-panel .ow-models { display: flex; flex-direction: column; }
-.ow-panel .ow-mrow { padding: 9px 2px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .16)); }
+.ow-panel .ow-mrow { padding: var(--ow-s3) 2px; border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .16)); }
 .ow-panel .ow-mrow:first-child { border-top: 0; }
-.ow-panel .ow-mrow-top { display: flex; align-items: center; gap: 8px; }
+.ow-panel .ow-mrow-top { display: flex; align-items: center; gap: var(--ow-s3); }
 .ow-panel .ow-mrow-nm {
   flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* A switched-off model is dimmed but still readable: it is a state, not an error. */
 .ow-panel .ow-mrow.off .ow-mrow-nm { color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-mrow-tags { display: flex; flex-wrap: wrap; gap: 4px 5px; margin-top: 6px; }
-.ow-panel .ow-chip {
-  display: inline-flex; align-items: center; gap: 3px;
-  padding: 2px 6px; border-radius: 6px; font-size: 10.5px; line-height: 1.5;
-  color: var(--dsw-alias-label-secondary, #9ca3af);
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 7%, transparent);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .18));
-  font-variant-numeric: tabular-nums;
-}
-.ow-panel .ow-chip.ok {
-  color: var(--dsw-alias-state-success-primary, #34d399);
-  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #34d399) 9%, transparent);
-  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #34d399) 24%, transparent);
-}
-.ow-panel .ow-chip.warn {
-  color: var(--dsw-alias-state-warn-primary, #fbbf24);
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #fbbf24) 9%, transparent);
-  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #fbbf24) 24%, transparent);
-}
+.ow-panel .ow-mrow-tags { display: flex; flex-wrap: wrap; gap: var(--ow-s1); margin-top: var(--ow-s2); }
 .ow-panel .ow-model-lv { color: var(--dsw-alias-state-success-primary, #34d399); }
 /* "not probed" and "accepts none" are different answers, so they are different
  * colours: unknown is neutral, a confirmed refusal is a warning. */
@@ -784,85 +781,48 @@
 .ow-panel .ow-model-btn[disabled] { opacity: .55; cursor: default; }
 /* An "Enable" button on a disabled row is the primary action available there. */
 .ow-panel .ow-model-btn.on { color: var(--dsw-alias-state-success-primary, #34d399); }
-.ow-panel .ow-model-stale { margin: 10px 2px 0; }
-.ow-panel .ow-model-foot { margin: 8px 2px 0; }
+.ow-panel .ow-model-stale { margin: var(--ow-s3) 2px 0; }
+.ow-panel .ow-model-foot { margin: var(--ow-s3) 2px 0; }
 
 /* ---- connection guide ----
  * The base URL is the one string a reader copies, so it is set in monospace at
  * full size rather than inline in a paragraph. Snippets are scrollable rather than
  * wrapped: a wrapped curl command breaks its own line continuations when pasted. */
 .ow-panel .ow-guide-base {
-  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
-  padding: 8px 10px; border-radius: 8px;
+  display: flex; align-items: center; gap: var(--ow-s3); margin: 0 0 var(--ow-s4);
+  padding: var(--ow-s3) var(--ow-s4); border-radius: var(--ow-r-xs);
   background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 8%, transparent);
 }
 .ow-panel .ow-guide-url {
   flex: 1 1 auto; min-width: 0; overflow-x: auto; white-space: nowrap;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  font-family: var(--ow-mono); font-size: 12px;
 }
-.ow-panel .ow-guide-eps { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 14px; }
-/* Endpoints as one collapsible row: reference material costs six lines it does not
- * need to, since nobody reads the table on every visit. */
-.ow-panel .ow-guide-more { margin: 2px 0 12px; }
-.ow-panel .ow-guide-more > summary {
-  list-style: none; display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 9px; border-radius: 999px; cursor: pointer;
-  font-size: 11px; color: var(--dsw-alias-label-secondary, #9ca3af);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
-}
-.ow-panel .ow-guide-more > summary::-webkit-details-marker { display: none; }
-.ow-panel .ow-guide-more > summary:hover { color: var(--dsw-alias-label-primary, #e5e7eb); }
-.ow-panel .ow-guide-more[open] > summary { color: var(--dsw-alias-label-primary, #e5e7eb); border-color: var(--dsw-alias-border-l2, rgba(128, 128, 128, .4)); }
-.ow-panel .ow-guide-n {
-  min-width: 16px; padding: 0 5px; border-radius: 999px; text-align: center;
-  font-size: 10px; font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 14%, transparent);
-}
-.ow-panel .ow-guide-more .ow-guide-eps { margin: 8px 0 2px; }
+.ow-panel .ow-guide-eps { display: flex; flex-direction: column; gap: 2px; }
+.ow-panel .ow-guide-more .ow-guide-eps { margin: var(--ow-s3) 0 2px; padding: 0 var(--ow-s2); }
 .ow-panel .ow-guide-ep {
   display: grid; grid-template-columns: 42px 128px minmax(0, 1fr);
-  align-items: baseline; gap: 8px; padding: 3px 0; font-size: 11px;
+  align-items: baseline; gap: var(--ow-s3); padding: 3px 0; font-size: 11px;
   border-top: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .16));
 }
 .ow-panel .ow-guide-m {
   font-size: 10px; letter-spacing: .04em; font-weight: 600;
   color: var(--dsw-alias-state-success-primary, #34d399);
 }
-.ow-panel .ow-guide-p {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--dsw-alias-label-primary, #e5e7eb);
-}
+.ow-panel .ow-guide-p { font-family: var(--ow-mono); color: var(--dsw-alias-label-primary, #e5e7eb); }
 .ow-panel .ow-guide-w { color: var(--dsw-alias-label-secondary, #9ca3af); }
-.ow-panel .ow-guide-snip { margin: 0 0 10px; }
-/* Snippet picker: three stacked code blocks made this page ~900px tall, and a
- * reader copies one. Tabs keep all three one click apart without the height. */
-.ow-panel .ow-snip-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 7px; }
-.ow-panel .ow-snip-tab {
-  padding: 4px 10px; border-radius: 999px; cursor: pointer;
-  font-size: 11px; color: var(--dsw-alias-label-secondary, #9ca3af);
-  background: transparent; border: 1px solid var(--dsw-alias-border-l1, rgba(128, 128, 128, .22));
-  transition: color .15s ease, background .15s ease, border-color .15s ease;
-}
-.ow-panel .ow-snip-tab:hover { color: var(--dsw-alias-label-primary, #e5e7eb); }
-.ow-panel .ow-snip-tab.on {
-  color: var(--ow-acc);
-  border-color: color-mix(in srgb, var(--ow-acc) 45%, transparent);
-  background: color-mix(in srgb, var(--ow-acc) 10%, transparent);
-}
+.ow-panel .ow-guide-snip { margin: 0 0 var(--ow-s4); }
 .ow-panel .ow-guide-snip-h {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 4px; font-size: 11px;
+  margin-bottom: var(--ow-s1); font-size: 11px;
   color: var(--dsw-alias-label-secondary, #9ca3af);
 }
 .ow-panel .ow-guide-code {
-  margin: 0; padding: 8px 10px; border-radius: 8px;
+  margin: 0; padding: var(--ow-s3) var(--ow-s4); border-radius: var(--ow-r-xs);
   overflow-x: auto; white-space: pre;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px; line-height: 1.55;
+  font-family: var(--ow-mono); font-size: 11px; line-height: 1.55;
   background: color-mix(in srgb, var(--dsw-alias-label-secondary, #9ca3af) 8%, transparent);
 }
-.ow-panel .ow-guide-foot { margin: 12px 0 0; }
-.ow-panel .ow-guide-card { padding-top: 10px; }
+.ow-panel .ow-guide-foot { margin: var(--ow-s4) 0 0; }
 
 /* ---- scrollbars (panel-wide) ---- */
 .ow-panel ::-webkit-scrollbar { width: 10px; height: 10px; }

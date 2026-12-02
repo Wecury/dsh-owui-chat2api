@@ -857,16 +857,16 @@ function createPanelInstance(opts) {
     api("usage?range=recent&limit=" + DETAIL_LIMIT).then(function(r) {
       if (!r || r.ok === false) {
         recentErr = r && r.message || "request list unreachable";
-        refreshUsage();
+        refreshReqBody();
         return;
       }
       recent = Array.isArray(r.rows) ? r.rows : [];
       recentErr = "";
       recentAt = Date.now();
-      refreshUsage();
+      refreshReqBody();
     }).catch(function(e) {
       recentErr = String(e && e.message || e || "request list unreachable");
-      refreshUsage();
+      refreshReqBody();
     });
   }
   var modelsLoaded = false;
@@ -1026,7 +1026,7 @@ function createPanelInstance(opts) {
       var ep = g.endpoints[e];
       eps += '<div class="ow-guide-ep"><span class="ow-guide-m">' + esc(ep.method) + '</span><span class="ow-guide-p">' + esc(ep.path) + '</span><span class="ow-guide-w">' + esc(t(ep.what)) + (ep.note ? " · " + esc(t(ep.note)) : "") + "</span></div>";
     }
-    body += '<details class="ow-guide-more"><summary>' + esc(t("endpoints")) + '<span class="ow-guide-n">' + String(g.endpoints.length) + '</span></summary><div class="ow-guide-eps">' + eps + "</div></details>";
+    body += '<details class="ow-fold ow-fold-pill ow-guide-more"><summary>' + esc(t("endpoints")) + '<span class="ow-guide-n">' + String(g.endpoints.length) + '</span></summary><div class="ow-guide-eps">' + eps + "</div></details>";
     var snips = g.snippets || [];
     if (snips.length) {
       if (guideSnip >= snips.length) guideSnip = 0;
@@ -1344,7 +1344,7 @@ function createPanelInstance(opts) {
     var lines = snap && snap.log || [];
     var modelsSub = !cfgReady ? t("notConfigured") : rows.length ? t("modelsCount").replace("{0}", String(rows.length)) + (undeclared ? " · " + t("undeclaredN").replace("{0}", String(undeclared)) : " · " + t("allDeclared")) : t("modelsSub");
     var guideSub = cfgReady ? (cfg.host || "127.0.0.1") + ":" + (cfg.port || 8e3) : t("notConfigured");
-    var configSub = (cfgReady ? (cfg.host || "127.0.0.1") + ":" + (cfg.port || 8e3) + " · " : "") + (cfg && cfg.autoStart ? t("autoStartOn") : t("autoStartOff"));
+    var configSub = !cfgReady ? t("notConfigured") : cfg.autoStart ? t("autoStartOn") : t("autoStartOff");
     var usageSub = range === "today" ? t("usageSub") : t("rangeLbl") + " " + t(range);
     if (usage && usage.summary && usage.summary.calls) {
       usageSub = fmtC(usage.summary.calls) + " " + t("calls");
@@ -1627,12 +1627,12 @@ function createPanelInstance(opts) {
             pRows += '<div class="ow-price-row"><span class="ow-price-nm" title="' + esc(pm) + '">' + esc(pm) + '</span><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="input" value="' + (pv.input === void 0 || pv.input === null ? "" : String(pv.input)) + '"><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="cached" value="' + (pv.cached === void 0 || pv.cached === null ? "" : String(pv.cached)) + '"><input class="ow-price-in" type="number" min="0" step="any" inputmode="decimal" data-pm="' + esc(pm) + '" data-pf="output" value="' + (pv.output === void 0 || pv.output === null ? "" : String(pv.output)) + '"></div>';
           }
           var unpricedN = (usage.unpriced || []).length;
-          body += '<details class="ow-price"' + (priceOpen ? " open" : "") + '><summary class="ow-price-sum"><span class="ow-log-sum-lbl">' + esc(t("pricing")) + "</span>" + (unpricedN ? '<span class="ow-badge warn" title="' + esc(t("unpricedNote").replace("{0}", unpricedN)) + '">' + unpricedN + "</span>" : "") + '</summary><div class="ow-price-body"><div class="ow-price-h"><span class="ow-hint">' + esc(t("currencyLbl")) + '</span><input class="ow-price-cur" type="text" maxlength="8" data-price-currency="1" value="' + esc(pr.currency || "¥") + '" title="' + esc(t("currencyLbl")) + '"></div><div class="ow-price-cols"><span></span><span>' + esc(t("priceIn")) + "</span><span>" + esc(t("priceCached")) + "</span><span>" + esc(t("priceOut")) + "</span></div>" + pRows + '<div class="ow-price-foot"><span class="ow-hint">' + esc(t("priceHint") + (unpricedN ? " " + t("unpricedNote").replace("{0}", unpricedN) : "")) + '</span><button class="ow-btn ow-btn-ghost" data-save-prices="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div></details>";
+          body += '<details class="ow-fold ow-price"' + (priceOpen ? " open" : "") + '><summary class="ow-price-sum"><span class="ow-log-sum-lbl">' + esc(t("pricing")) + "</span>" + (unpricedN ? '<span class="ow-badge warn" title="' + esc(t("unpricedNote").replace("{0}", unpricedN)) + '">' + unpricedN + "</span>" : "") + '</summary><div class="ow-fold-body ow-price-body"><div class="ow-price-h"><span class="ow-hint">' + esc(t("currencyLbl")) + '</span><input class="ow-price-cur" type="text" maxlength="8" data-price-currency="1" value="' + esc(pr.currency || "¥") + '" title="' + esc(t("currencyLbl")) + '"></div><div class="ow-price-cols"><span></span><span>' + esc(t("priceIn")) + "</span><span>" + esc(t("priceCached")) + "</span><span>" + esc(t("priceOut")) + "</span></div>" + pRows + '<div class="ow-price-foot"><span class="ow-hint">' + esc(t("priceHint") + (unpricedN ? " " + t("unpricedNote").replace("{0}", unpricedN) : "")) + '</span><button class="ow-btn ow-btn-ghost" data-save-prices="1">' + ic("device-floppy") + esc(t("save")) + "</button></div></div></details>";
         } else {
           body += '<p class="ow-muted">' + esc(t("noCalls")) + "</p>";
         }
       }
-      body += '<details class="ow-req"' + (detailOpen ? " open" : "") + '><summary class="ow-req-sum"><span class="ow-log-sum-lbl">' + esc(t("requests")) + (recent ? " · " + recent.length : "") + "</span>" + (recent && recent.length ? '<button type="button" class="ow-log-btn" data-req-csv="1" title="' + esc(t("exportCsv")) + '">' + ic("download") + "</button>" : "") + '</summary><div class="ow-req-body">' + renderRequestRows() + "</div></details>";
+      body += '<details class="ow-fold ow-req"' + (detailOpen ? " open" : "") + '><summary class="ow-req-sum"><span class="ow-log-sum-lbl">' + esc(t("requests")) + (recent ? " · " + recent.length : "") + '</span><button type="button" class="ow-log-btn" data-req-csv="1" title="' + esc(t("exportCsv")) + '"' + (recent && recent.length ? "" : " disabled") + ">" + ic("download") + '</button></summary><div class="ow-fold-body ow-req-body">' + renderRequestRows() + "</div></details>";
     }
     var tabs = "";
     var ranges = ["today", "yesterday", "month", "cumulative"];
@@ -1682,7 +1682,7 @@ function createPanelInstance(opts) {
       } catch (e) {
       }
       if (detailOpen && !recent && !recentErr) loadRecent();
-      else refreshUsage();
+      else refreshReqBody();
     });
     var cb = secUsage.querySelector('[data-req-csv="1"]');
     if (cb) cb.addEventListener("click", function(ev) {
@@ -1692,6 +1692,18 @@ function createPanelInstance(opts) {
   }
   function refreshUsage() {
     renderUsageRegion();
+  }
+  function refreshReqBody() {
+    var body = secUsage.querySelector(".ow-req-body");
+    if (!body) {
+      refreshUsage();
+      return;
+    }
+    body.innerHTML = renderRequestRows();
+    var sum = secUsage.querySelector(".ow-req-sum .ow-log-sum-lbl");
+    if (sum) sum.textContent = t("requests") + (recent ? " · " + recent.length : "");
+    var btn2 = secUsage.querySelector('[data-req-csv="1"]');
+    if (btn2) btn2.disabled = !(recent && recent.length);
   }
   function logSev(line) {
     if (/error|traceback|exception|failed|fail|refused|denied|could not|couldn't|not found|invalid|fatal|timed out|spawn/i.test(line)) return "err";
@@ -1733,7 +1745,7 @@ function createPanelInstance(opts) {
       var sev = logSev(lines[i]);
       rows += '<div class="ow-log-line' + (sev ? " ow-log-line-" + sev : "") + '"><span class="ow-log-dot"></span><span class="ow-log-txt">' + esc(lines[i]) + "</span></div>";
     }
-    secLog.innerHTML = viewHead("log", t("log")) + '<details class="ow-log"' + (logOpen ? " open" : "") + '><summary class="ow-flex ow-gap ow-between"><span class="ow-log-sum-lbl">' + esc(t("log")) + " · " + lines.length + '</span><span class="ow-log-acts"><button type="button" class="ow-log-btn' + (logFollow ? " on" : "") + '" data-lg-act="follow" title="' + esc(t("followLog")) + '">' + ic("arrow-down") + '</button><button type="button" class="ow-log-btn" data-lg-act="copy" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></span></summary><div class="ow-log-body">' + rows + "</div></details>";
+    secLog.innerHTML = viewHead("log", t("log")) + '<details class="ow-fold ow-log"' + (logOpen ? " open" : "") + '><summary class="ow-flex ow-gap ow-between"><span class="ow-log-sum-lbl">' + esc(t("log")) + " · " + lines.length + '</span><span class="ow-log-acts"><button type="button" class="ow-log-btn' + (logFollow ? " on" : "") + '" data-lg-act="follow" title="' + esc(t("followLog")) + '">' + ic("arrow-down") + '</button><button type="button" class="ow-log-btn" data-lg-act="copy" title="' + esc(t("copyLog")) + '">' + ic("copy") + '</button></span></summary><div class="ow-fold-body ow-log-body">' + rows + "</div></details>";
     var de = secLog.querySelector(".ow-log");
     if (de) {
       de.addEventListener("toggle", function() {

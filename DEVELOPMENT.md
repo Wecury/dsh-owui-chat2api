@@ -33,6 +33,10 @@
   3s 轮询只重渲染当前页（`refreshDynamic`），配置表单仍然只构建一次。
   `preview/panel-harness.html` 用 `__nav/__view/__heights` 等助手对这套导航做肉眼与
   尺寸验证，`data-sec` 名字是 harness 的契约，改名要同步改它。
+  组件的视觉规则集中在 `lib/panel.css` 顶部：间距刻度 `--ow-s1..--ow-s6`、
+  统一折叠块 `.ow-fold`（`summary` + `.ow-fold-body`，胶囊变体 `.ow-fold-pill`）、
+  统一按钮 `.ow-btn` / `.ow-log-btn` 与分段控件 `.ow-tabs`；新增区块要复用这些原语，
+  不要再写一套 margin/padding 与箭头。
 - `lib/panel-i18n.js` —— **只有 host 消息的中英对照**（`window.__dshOwuiI18n.msg`），host 在
   `panel.js` 之前注入；面板自己的 UI 文案一律以 `panel.js` 里的 `FALLBACK` 为唯一来源
   （曾经两处重复、注入的那份覆盖前者，导致新加的 key 静默失效）。`test/i18n-sync.test.js`
