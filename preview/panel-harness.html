@@ -15,7 +15,62 @@
   if (old) old.remove()
 })()
 </script>
-<style>body{background:#111;color:#eee;font:14px system-ui;margin:0;padding:16px}</style>
+<style>
+/* Approximate DSH theme tokens, so the panel renders in the harness the way it does in
+   the shell. They are a fixture, not a source of truth: the real values come from the
+   host at runtime. `?theme=light` flips the set to check that no plugin-owned class is
+   needed for the light theme (P1-9). */
+body {
+  background: #111; color: #eee; font: 14px system-ui; margin: 0; padding: 16px;
+  --dsw-alias-bg-base: #17181c;
+  --dsw-alias-bg-layer-1: #1d1f24;
+  --dsw-alias-bg-layer-2: #24262c;
+  --dsw-alias-bg-layer-3: #2d2f36;
+  --dsw-alias-border-l1: rgba(255, 255, 255, .09);
+  --dsw-alias-border-l2: rgba(255, 255, 255, .16);
+  --dsw-alias-border-l3: rgba(255, 255, 255, .24);
+  --dsw-alias-label-primary: #e8eaed;
+  --dsw-alias-label-secondary: #9aa0a6;
+  --dsw-alias-label-tertiary: #6b7280;
+  --dsw-alias-brand-primary: #d0d4da;
+  --dsw-alias-link: #7cb0ff;
+  --dsw-alias-switch-thumb: #ffffff;
+  --dsw-alias-state-success-primary: #34d399;
+  --dsw-alias-state-warn-primary: #fbbf24;
+  --dsw-alias-state-error-primary: #f87171;
+  --dsw-specific-sidebar-fill: #15161a;
+}
+body.owui-light {
+  background: #f7f8fa; color: #1f2328;
+  --dsw-alias-bg-base: #f7f8fa;
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-2: #f1f2f5;
+  --dsw-alias-bg-layer-3: #e6e8ee;
+  --dsw-alias-border-l1: rgba(0, 0, 0, .08);
+  --dsw-alias-border-l2: rgba(0, 0, 0, .15);
+  --dsw-alias-border-l3: rgba(0, 0, 0, .24);
+  --dsw-alias-label-primary: #1f2328;
+  --dsw-alias-label-secondary: #5b6470;
+  --dsw-alias-label-tertiary: #8a929e;
+  --dsw-alias-brand-primary: #3a3f47;
+  --dsw-alias-link: #2563eb;
+  --dsw-alias-switch-thumb: #ffffff;
+  --dsw-alias-state-success-primary: #15803d;
+  --dsw-alias-state-warn-primary: #b45309;
+  --dsw-alias-state-error-primary: #dc2626;
+  --dsw-specific-sidebar-fill: #eef0f4;
+}
+</style>
+<script>
+(function () {
+  var t = new URLSearchParams(location.search).get('theme')
+  if (t === 'light') {
+    document.addEventListener('DOMContentLoaded', function () {
+      document.body.classList.add('owui-light')
+    })
+  }
+})()
+</script>
 </head>
 <body>
 <div id="mount" style="width:468px"></div>
@@ -105,7 +160,18 @@ window.fetch = async (url, opts) => {
 // The query defeats the browser's HTTP cache: editing panel.js and reloading this
 // page must show the edit, otherwise the harness tests the previous build.
 const { createPanelInstance } = await import('/lib/panel.js?v=' + Date.now())
-window.__inst = createPanelInstance({ mode: 'embedded', mount: document.getElementById('mount') })
+// `?host=1` stands in for the sidebar tab's Client locale seat: the panel must use
+// the host's translator, hide its own language button, and leave no raw keys.
+const harnessParams = new URLSearchParams(location.search)
+const hostSeat = harnessParams.get('host') === '1'
+  ? {
+      t: (k) => (k === 'title' ? 'HOST TITLE' : k === 'subtitle' ? 'HOST SUB' : k),
+      // Mutable through window.__hostLang so a test can stand in for `locale/change`.
+      lang: () => (window.__hostLang || (harnessParams.get('lang') === 'zh' ? 'zh' : 'en'))
+    }
+  : {}
+window.__hostSeat = hostSeat
+window.__inst = createPanelInstance(Object.assign({ mode: 'embedded', mount: document.getElementById('mount') }, hostSeat))
 window.__wait = (ms) => new Promise((r) => setTimeout(r, ms))
 window.__text = (sel) => { const el = document.querySelector('#mount ' + sel); return el ? el.innerText.replace(/\s+/g, ' ').trim() : null }
 // The request fold only reads when opened, so a harness caller has to open it the way

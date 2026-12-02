@@ -81,10 +81,9 @@ DeepSeek Harness (or any OpenAI-compatible client)
   vocabulary (`error` event / `response.failed`, never a fake finish), a failure
   before the first chunk is still a real JSON error in that client's envelope, and
   the client never sees the upstream's dialect
-- 🪟 One engine, mounted where it belongs: in DSH Desktop the console is a
-  right-sidebar dock tab beside your conversation; the web UI gets the floating
-  **OWUI** pill (the desktop shell deliberately skips the pill so it never covers
-  the chat)
+- 🪟 One engine, one home: the console is a right-sidebar dock tab beside your
+  conversation. It owns no node outside that slot — no floating pill, no DOM
+  sniffing — and its copy, theme and configuration follow DSH's own services
 - 🧠 One-click model and reasoning-level sync (see [Reasoning effort](#reasoning-effort-)) —
   it also drops models you deleted in Open WebUI, so the list tracks the backend
   instead of only ever growing
@@ -225,8 +224,7 @@ panel cannot install an interpreter for you.
 ## Quick start 🚀
 
 1. Restart DSH (after any install option above). The console appears as an
-   **OWUI Console** tab in the right sidebar (DSH Desktop), or as the **OWUI**
-   pill in the top-right corner (web UI).
+   **OWUI Console** tab in the right sidebar (DSH Desktop and the web UI alike).
 2. Open the panel and set your Open WebUI URL (the default is a placeholder).
 3. Click **Start**. The first run opens a browser window for a one-time
    sign-in; the session is reused afterwards.

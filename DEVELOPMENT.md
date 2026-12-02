@@ -418,16 +418,15 @@ HOST 侧的面板资源在启动时读入 `panelAssetCache`，所以改了 `lib/
 
 ## 备注
 
-- 面板有两个挂载点，但**按平台二选一**：host 经 `webServer.tapIndex` 注入的
-  **覆盖层**（悬浮球 + 面板）只在 **web** 界面挂；client 半区注册的**右侧栏停靠 tab**
-  （`ctx.sidebarRightTabs.register` 声明类型 + `sidebar.right.pane.tab` /
-  `sidebar.right.pane.tab.title` 两个 keyed 席位，key 都是类型 id）是 **DSH Desktop**
-  的挂载点。桌面壳里再挂一个悬浮球只会盖住它本该停在旁边的会话，所以
-  `tapIndex` 那段 boot 脚本先判断平台、是桌面就只打一行 console.info 然后返回。
-  判断依据（任一成立即桌面）：`location.protocol === 'dsh-app:'`（桌面窗口加载
-  `dsh-app://app/`，最早也最明确）、`window.dshDesktop` / `window.desktopNext` /
-  `window.dshDesktopBoot`、`<html data-platform>` 或 `data-windows-titlebar`（preload
-  在 DOMContentLoaded 时打上，所以判断放在 DOMContentLoaded 之后）。
+- 面板只有**一个挂载点**：client 半区注册的**右侧栏停靠 tab**（`ctx.sidebarRightTabs.register`
+  声明类型 + `sidebar.right.pane.tab` / `sidebar.right.pane.tab.title` 两个 keyed 席位，
+  key 都是类型 id），dom 容器由宿主给。`webServer.tapIndex` 只注入 `panel.css` 与
+  `panel-i18n.js`，不再注入 boot 脚本；旧的悬浮球/覆盖层已删除，因为它要往
+  `document.body` 追加节点、还要嗅探宿主的 `[class*="scrollBody"]` 滚动容器，两者
+  都是宿主结构、且 class hash 一变就失效（`test/panel-mount.test.js` 锁定）。
+- 文案与颜色都跟宿主走：`client-entry.cjs` 把 `FALLBACK` 注册进 `ctx.locale` 并 `bind`，
+  `locale/change` 时调实例的 `rerender()`；`panel.css` 不再有 `.ow-dark/.ow-light`
+  作用域，全部颜色来自 `--dsw-alias-*`（`test/panel-css.test.js` 校验 token 名单）。
 - **注意 `sidebarRightTabs` 不是静态声明的 Service**：它由
   `@deepseek-ai/dsh-client-ui-sidebar-right` 在 effect 里用 `ctx.reflect.provide` 提供，
   所以 Service 目录里查不到它——别据此判断"这版 DSH 不支持右侧栏"。同理，`guide` 入口

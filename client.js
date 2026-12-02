@@ -28,6 +28,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // lib/panel.js
 var panel_exports = {};
 __export(panel_exports, {
+  FALLBACK: () => FALLBACK,
   connectGuide: () => connectGuide,
   createPanelInstance: () => createPanelInstance,
   csvCell: () => csvCell,
@@ -39,461 +40,40 @@ __export(panel_exports, {
   whyAction: () => whyAction
 });
 function createPanelInstance(opts) {
-  var mode = opts && opts.mode === "embedded" ? "embedded" : "overlay";
   var mountEl = opts && opts.mount || null;
+  if (!mountEl) throw new Error("createPanelInstance needs a mount element");
   var ROUTE2 = "/dsh-owui-chat2api";
   var LS_KEY = "dsh-owui-lang";
-  var FALLBACK = {
-    en: {
-      title: "Open WebUI chat2api",
-      subtitle: "Manage the bundled reverse proxy and watch its usage.",
-      running: "Running",
-      stopped: "Stopped",
-      exited: "Exited",
-      crashed: "Crashed",
-      orphaned: "Leftover process",
-      unknown: "Unknown",
-      started: "started",
-      exitInfo: "exit {0} sig {1}",
-      ready: "Ready",
-      attention: "Attention",
-      ok: "OK",
-      missing: "Missing",
-      python: "Python",
-      deps: "Deps",
-      installDeps: "Install dependencies",
-      installDepsHint: "Runs pip install requests playwright, then playwright install chromium, with the Python found above - no terminal needed.",
-      installDepsRunning: "Installing dependencies - this can take a few minutes (a browser download is part of it).",
-      installDepsStep: "Installing:",
-      installDepsDone: "Dependencies installed - the check above should turn Ready.",
-      installDepsFailed: "Dependency install failed:",
-      installDepsStarted: "Dependency install started - progress appears in the process log.",
-      config: "Configuration",
-      dir: "chat2api directory",
-      dirHint: "Leave empty to run the copy bundled with this plugin (recommended). Only set it to point at a separate checkout.",
-      dirEffective: "Running from:",
-      dirSourceBundled: "bundled with the plugin",
-      dirSourceCustom: "your own copy (confirmed)",
-      dirSourceStale: "a stale install copy was ignored",
-      dirSourceMissing: "no chat2api.py there, using the bundled copy",
-      dirSourceUnconfirmed: "not confirmed yet - press Confirm directory, until then the bundled copy runs",
-      dirSourceChanged: "chat2api.py changed since it was confirmed - press Confirm directory to accept it",
-      dirSourceInvalid: "not an absolute path - using the bundled copy",
-      dirConfirm: "Confirm directory",
-      dirConfirmHint: "Records a fingerprint of chat2api.py so a swapped script cannot be started later.",
-      dirConfirmed: "Directory confirmed - the custom copy will now run.",
-      lockedByRow: "set in Settings > Plugins",
-      lockedByRowHint: "This field is set in the plugin settings row, which wins over the panel. Change it there; the panel cannot override it.",
-      refusedByRow: "Kept the value from Settings > Plugins: {fields}",
-      baseUrl: "Open WebUI URL",
-      host: "Host",
-      port: "Port",
-      autoStart: "Start automatically with DSH",
-      save: "Save",
-      saved: "Saved",
-      retention: "Keep history for (days)",
-      retentionHint: "Calls older than this are pruned from the usage database. 0 keeps everything. The proxy applies it the next time it starts, so nothing is deleted by saving this field.",
-      retentionInvalid: "Enter a whole number of days, 0 or more.",
-      apiKey: "Inbound key",
-      apiKeyHint: "Leave empty for no key, which is right when the proxy listens on this machine only. Set one before binding to 0.0.0.0 or a LAN address: the origin check stops other web pages, but it cannot stop another computer from reaching an open port. The proxy picks it up the next time it starts.",
-      models: "Models",
-      modelsHint: "What the backend serves right now, what DSH was told about, and which thinking levels each model actually accepted when probed. A model you switch off here is left out of the next sync on purpose.",
-      modelsSettingsPath: "Declared in {0}.",
-      modelsNone: "The backend is answering but serves no models.",
-      modelsStale: "The model list has not been readable for {ago} ({reason}) - what you see below is older than that.",
-      modelsUnreadable: "The model list could not be read at all ({reason}). This is not an empty backend - nothing has been read yet.",
-      modelsPartial: "Read only in part: {0}. The columns that come from those sources are missing, not empty.",
-      modelsStaleDecl: "{0} model(s) are declared to DSH but no longer served: {1}. The next sync removes them.",
-      model: "Model",
-      context: "Context",
-      levels: "Thinking levels",
-      todayCalls: "Calls today",
-      contextUnknown: "not published",
-      levelsUnknown: "not probed",
-      levelsNone: "accepts none",
-      noRecord: "no record",
-      declaredToDsh: "declared to DSH",
-      notDeclared: "not declared to DSH yet",
-      // The overview and its doors. `back` is the label of the one control that
-      // leaves a sub-page, so it is also what a screen reader announces.
-      back: "Back",
-      home: "Overview",
-      usageSub: "Calls, tokens, cost and trend",
-      modelsSub: "What the backend serves and what DSH knows",
-      modelsCount: "{0} models",
-      modelsUnit: "models",
-      undeclaredN: "{0} not declared",
-      allDeclared: "all declared",
-      notConfigured: "Not configured yet",
-      autoStartOn: "autostart on",
-      autoStartOff: "autostart off",
-      logLines: "{0} lines",
-      rangeLbl: "Range:",
-      declared: "declared",
-      notDeclaredChip: "not declared",
-      disabledChip: "disabled",
-      enable: "Enable",
-      disable: "Disable",
-      working: "Working…",
-      enableHint: "Declare this model to DSH again, so it shows up in the model picker.",
-      disableHint: "Stop declaring this model to DSH. It stays in the backend; DSH just stops listing it.",
-      modelEnabled: "Enabled - declared again in ~/.dsh/settings.yaml. Restart DSH to see it in the picker.",
-      modelDisabled: "Disabled - removed from ~/.dsh/settings.yaml. Restart DSH to drop it from the picker.",
-      modelUnchanged: "Nothing to change: the settings file already said this.",
-      modelToggleFailed: "The model switch did not go through.",
-      srcBackend: "backend",
-      srcProbe: "probe cache",
-      srcUsage: "usage",
-      srcSettings: "settings.yaml",
-      guide: "Connect",
-      guideWildcard: "The proxy is bound to {0}, so the address below is the one to dial from this machine.",
-      guideExposed: "The proxy is bound to {0}:{1}, so any machine that can reach this port can send requests through it. It does not check the Authorization header it receives - it only ever forwards with your own Open WebUI credentials. Bind it to 127.0.0.1 unless you mean to share it.",
-      guideNoAuth: "The Authorization header a client sends is not checked: this proxy always uses the Open WebUI credentials saved on this machine. That is safe only while it listens on loopback.",
-      guideNoModels: "No model is known yet, so the snippets below use a placeholder id. Open this page again once the backend answers.",
-      guideFoot: "Point any OpenAI-compatible client at the base URL above. /v1/messages takes Anthropic clients and requires max_tokens; /v1/responses speaks the Responses API.",
-      epChat: "OpenAI Chat Completions",
-      epMessages: "Anthropic Messages",
-      epMessagesNote: "max_tokens is required",
-      epResponses: "OpenAI Responses",
-      epModels: "the models this proxy will forward",
-      epUsage: "the numbers on this page",
-      epHealth: "is it up",
-      endpoints: "Endpoints",
-      snipCurl: "curl",
-      snipCurlAnthropic: "curl (Anthropic)",
-      snipDsh: "DSH provider",
-      effortScan: "Sync models & reasoning levels",
-      effortScanHint: "Discovers models through the proxy, probes every reasoning level, and declares only the levels each model accepts into ~/.dsh/settings.yaml (backed up first). Also drops models deleted in Open WebUI. Restart DSH to apply.",
-      effortRescan: "Force re-scan",
-      effortRescanHint: "Ignore cached probe results and re-probe every model - use after the backend gains or renames models.",
-      effortScanHintShort: "Probes each reasoning level and declares only what the backend accepts - writes ~/.dsh/settings.yaml, after a backup.",
-      effortScanPatched: "Patched:",
-      effortScanAlready: "already:",
-      effortScanSkipped: "not in a matched provider:",
-      effortScanRepaired: "Levels corrected:",
-      effortScanLevels: "Levels:",
-      effortScanModelsAdded: "Models added:",
-      effortScanModelsAlready: "models already present:",
-      effortScanRemoved: "Removed (no longer in Open WebUI):",
-      effortScanProviderCreated: "Auto-created provider:",
-      effortScanSettingsCreated: "Created ~/.dsh/settings.yaml (DSH merges it into the profile on the next start).",
-      effortScanDone: "Nothing to change.",
-      effortScanRestart: " - restart DSH to apply.",
-      usage: "Usage",
-      status: "Status",
-      today: "Today",
-      yesterday: "Yesterday",
-      month: "Month",
-      cumulative: "Cumulative",
-      calls: "Calls",
-      inTok: "In",
-      outTok: "Out",
-      cached: "Cached",
-      latency: "Avg latency",
-      cacheHit: "Cache hit",
-      cacheHitTip: "Cached tokens: {0} of {1} prompt",
-      cacheNote: "Backend does not report cache hits - cache not counted",
-      ttft: "First token",
-      ttftTip: "Average time to the first streamed chunk, over {0} of {1} streamed calls - the rest produced no chunk to time",
-      reasoning: "Thinking",
-      reasoningTip: "Reasoning tokens reported by the backend. They are already inside the output count, so do not add them again",
-      est: "Estimated",
-      estTip: "Calls whose usage was estimated because the backend returned no usage data",
-      fail: "Failed",
-      m: "Model",
-      ctx: "Count",
-      tin: "In",
-      tout: "Out",
-      tcached: "Cached",
-      tavg: "Avg ms",
-      terr: "Err",
-      log: "Process log",
-      noCalls: "No calls in this range.",
-      loading: "Loading...",
-      others: "Other {0}",
-      noLog: "No process output yet.",
-      copyLog: "Copy",
-      copied: "Copied",
-      followLog: "Follow",
-      saveFirst: "Set the Open WebUI URL and save to enable the dashboard.",
-      usageUnknown: "Usage is unknown for this range - the read failed ({reason}). This is not the same as zero calls.",
-      usageStale: "Showing the last successful read from {ago} ago - the newest read failed ({reason}).",
-      usageNoSummary: "The proxy answered but returned no summary - this range is unknown, not empty.",
-      whyBusy: "A previous action is still finishing.",
-      whyRunning: "The proxy is already running.",
-      whyNotRunning: "The proxy is not running.",
-      whyNoPython: "Python was not found, so there is nothing to install into.",
-      requests: "Requests",
-      requestsHint: "Open this to read the last calls one by one - nothing is fetched until you do.",
-      requestsNone: "The proxy returned no individual calls for this read.",
-      requestsStale: "The request list could not be read ({reason}) - what is shown below is the last list that could.",
-      requestsStaleAgo: "The request list could not be read for {ago} ({reason}) - the rows below are older than that.",
-      reqOk: "ok",
-      reqCut: "interrupted",
-      exportCsv: "Download these requests as CSV",
-      exported: "Exported {0} requests as CSV.",
-      trend: "Daily trend",
-      trendHint: "Tokens per day in this range. A day with no recorded calls is drawn as a gap, not as zero traffic.",
-      trendInsufficient: "Not enough days yet to draw a trend - one value is not a curve.",
-      trendZero: "These days recorded calls but no tokens.",
-      trendGaps: "{0} of {1} days in this window recorded nothing at all - drawn as gaps, not as zero traffic.",
-      trendNoData: "nothing recorded",
-      trendTip: "{0} · {1} calls · {2} tokens",
-      start: "Start",
-      stop: "Stop",
-      login: "Login",
-      open: "Open WebUI chat2api",
-      stoppedByUser: "Stopped - the python process is gone.",
-      stopFailedAlive: "Stop failed - python is still alive:",
-      stopFailedPort: "Stop failed - something still serves the port:",
-      leftoverProcess: "Leftover process from a previous run:",
-      leftoverPort: "Something already serves the port:",
-      already: "already running",
-      notRunning: "not running",
-      loginOk: "Logged in - Open WebUI credential saved.",
-      loginFail: "Login did not save a new credential - check the process log.",
-      scanStarted: "Scan started - many models can take a while; the result appears here when it finishes.",
-      scanRunning: "Scan running - the result will appear here when it finishes.",
-      cost: "Cost",
-      pricing: "Prices · per 1M tokens",
-      currencyLbl: "Currency symbol",
-      priceIn: "In",
-      priceCached: "Cached",
-      priceOut: "Out",
-      priceHint: "What you actually pay per million tokens. Unpriced models are counted but never billed.",
-      unpricedNote: "{0} model(s) have no price yet."
-    },
-    zh: {
-      title: "Open WebUI chat2api",
-      subtitle: "管理内置反代并查看用量。",
-      running: "运行中",
-      stopped: "已停止",
-      exited: "已退出",
-      crashed: "崩溃",
-      orphaned: "残留进程",
-      unknown: "未知",
-      started: "启动于",
-      exitInfo: "退出 {0} 信号 {1}",
-      ready: "就绪",
-      attention: "需注意",
-      ok: "正常",
-      missing: "缺失",
-      python: "Python",
-      deps: "依赖",
-      installDeps: "一键安装依赖",
-      installDepsHint: "用上面找到的 Python 自动执行 pip install requests playwright 和 playwright install chromium,不用打开终端。",
-      installDepsRunning: "正在安装依赖 - 需要几分钟(其中包含浏览器下载)。",
-      installDepsStep: "正在安装:",
-      installDepsDone: '依赖已安装 - 上面的检查应变为"就绪"。',
-      installDepsFailed: "依赖安装失败:",
-      installDepsStarted: "已开始安装依赖 - 进度见进程日志。",
-      config: "配置",
-      dir: "chat2api 目录",
-      dirHint: "留空 = 用插件自带的那份(推荐)。只有要指向另一份 checkout 时才填。",
-      dirEffective: "实际使用:",
-      dirSourceBundled: "插件自带",
-      dirSourceCustom: "你指定的副本(已确认)",
-      dirSourceStale: "已忽略旧的安装副本",
-      dirSourceMissing: "该目录下没有 chat2api.py,已改用插件自带",
-      dirSourceUnconfirmed: '尚未确认 - 点"确认目录",在此之前使用插件自带的那份',
-      dirSourceChanged: 'chat2api.py 在确认后被改动 - 点"确认目录"接受新内容',
-      dirSourceInvalid: "不是绝对路径 - 已改用插件自带",
-      dirConfirm: "确认目录",
-      dirConfirmHint: "记录 chat2api.py 的指纹,之后被替换的脚本无法启动。",
-      dirConfirmed: "目录已确认 - 现在会使用你指定的那份。",
-      lockedByRow: "由 设置 > 插件 指定",
-      lockedByRowHint: "该字段在插件设置行里设了值,优先级高于面板。请到那里修改,面板无法覆盖。",
-      refusedByRow: "已保留 设置 > 插件 里的值: {fields}",
-      baseUrl: "Open WebUI 地址",
-      host: "主机",
-      port: "端口",
-      autoStart: "随 DSH 自动启动",
-      save: "保存",
-      saved: "已保存",
-      retention: "历史保留天数",
-      retentionHint: "早于这个天数的调用会从用量库里删除。填 0 表示永久保留。代理在下次启动时才执行,所以保存这个字段本身不会删掉任何东西。",
-      retentionInvalid: "请填一个 0 或更大的整数天数。",
-      apiKey: "入站密钥",
-      apiKeyHint: "留空表示不校验密钥,代理只监听本机时这是正确的。若要绑定 0.0.0.0 或局域网地址,请先设一个:来源检查能挡住别的网页,但挡不住另一台电脑直接连上这个端口。代理在下次启动时才读取它。",
-      models: "模型",
-      modelsHint: "后端此刻提供什么、DSH 被声明了什么、以及探测时每个模型真正接受了哪些思考档位。在这里关掉的模型,下次同步会故意跳过。",
-      modelsSettingsPath: "声明写在 {0}。",
-      modelsNone: "后端能应答,但一个模型都不提供。",
-      modelsStale: "模型列表已经 {ago} 没能读到了({reason}) - 下面显示的是那之前的内容。",
-      modelsUnreadable: "模型列表一次都没能读到({reason})。这不是后端没有模型,而是还没读到过。",
-      modelsPartial: "只读到一部分:{0}。来自这些来源的列是缺失的,不是空的。",
-      modelsStaleDecl: "有 {0} 个模型已声明给 DSH,但后端不再提供:{1}。下次同步会移除它们。",
-      model: "模型",
-      context: "上下文",
-      levels: "思考档位",
-      todayCalls: "今日调用",
-      contextUnknown: "未公布",
-      levelsUnknown: "未探测",
-      levelsNone: "不接受任何档位",
-      noRecord: "无记录",
-      declaredToDsh: "已声明给 DSH",
-      notDeclared: "尚未声明给 DSH",
-      back: "返回",
-      home: "总览",
-      usageSub: "调用、Token、成本与趋势",
-      modelsSub: "后端提供什么、DSH 知道什么",
-      modelsCount: "{0} 个模型",
-      modelsUnit: "个模型",
-      undeclaredN: "{0} 个未声明",
-      allDeclared: "全部已声明",
-      notConfigured: "尚未配置后端",
-      autoStartOn: "自动启动已开",
-      autoStartOff: "自动启动已关",
-      logLines: "{0} 行",
-      rangeLbl: "范围:",
-      declared: "已声明",
-      notDeclaredChip: "未声明",
-      disabledChip: "已停用",
-      enable: "启用",
-      disable: "禁用",
-      working: "处理中…",
-      enableHint: "重新把这个模型声明给 DSH,让它出现在模型选择器里。",
-      disableHint: "不再把这个模型声明给 DSH。它仍在后端,只是 DSH 不再列出它。",
-      modelEnabled: "已启用 - 重新写入 ~/.dsh/settings.yaml。重启 DSH 后出现在模型选择器里。",
-      modelDisabled: "已禁用 - 已从 ~/.dsh/settings.yaml 移除。重启 DSH 后从选择器里消失。",
-      modelUnchanged: "无需改动:配置文件里已经是这个状态了。",
-      modelToggleFailed: "这次切换没有成功。",
-      srcBackend: "后端",
-      srcProbe: "探测缓存",
-      srcUsage: "用量",
-      srcSettings: "settings.yaml",
-      guide: "接入",
-      guideWildcard: "代理监听在 {0},所以下面这个地址是本机要用的那个。",
-      guideExposed: "代理监听在 {0}:{1},所以任何能连到这个端口的机器都能通过它发请求。它不校验收到的 Authorization 头 - 永远只用本机保存的 Open WebUI 凭证转发。除非你确实要共享,否则请绑回 127.0.0.1。",
-      guideNoAuth: "客户端发来的 Authorization 头不会被校验:这个代理永远使用本机保存的 Open WebUI 凭证。这只在它监听回环地址时才是安全的。",
-      guideNoModels: "还不知道有哪些模型,所以下面的示例用占位 id。等后端有应答后再打开这一页。",
-      guideFoot: "把任何 OpenAI 兼容客户端指向上面这个 base URL 即可。/v1/messages 给 Anthropic 客户端用且必须带 max_tokens;/v1/responses 走 Responses API。",
-      epChat: "OpenAI Chat Completions",
-      epMessages: "Anthropic Messages",
-      epMessagesNote: "必须带 max_tokens",
-      epResponses: "OpenAI Responses",
-      epModels: "这个代理会转发的模型",
-      epUsage: "本页这些数字的来源",
-      epHealth: "还活着吗",
-      snipCurl: "curl",
-      snipCurlAnthropic: "curl(Anthropic)",
-      snipDsh: "DSH 提供方配置",
-      effortScan: "一键同步模型与推理等级",
-      effortScanHint: "扫描后端模型,逐个档位探测每个模型能接受的 reasoning_effort,只声明真正被接受的档位,写入 ~/.dsh/settings.yaml(自动备份),并把 Open WebUI 中已删除的模型从列表移除。重启 DSH 生效。",
-      effortRescan: "强制重扫",
-      effortRescanHint: "忽略缓存,重新探测所有模型 - 后端新增或改名模型后使用。",
-      effortScanHintShort: "逐个探测可用档位,只声明后端真正接受的 - 写入 ~/.dsh/settings.yaml(先备份)。",
-      endpoints: "端点",
-      effortScanPatched: "已写入:",
-      effortScanAlready: "已有:",
-      effortScanSkipped: "不在匹配的 provider 列表:",
-      effortScanRepaired: "已修正等级:",
-      effortScanLevels: "推理等级:",
-      effortScanModelsAdded: "已添加模型:",
-      effortScanModelsAlready: "模型已存在:",
-      effortScanRemoved: "已移除（Open WebUI 中已不存在）:",
-      effortScanProviderCreated: "已自动创建模型提供方:",
-      effortScanSettingsCreated: "已新建 ~/.dsh/settings.yaml（DSH 下次启动时合并进 profile）。",
-      effortScanDone: "无需改动。",
-      effortScanRestart: " - 重启 DSH 生效。",
-      usage: "用量",
-      status: "状态",
-      today: "今天",
-      yesterday: "昨天",
-      month: "本月",
-      cumulative: "累计",
-      calls: "调用",
-      inTok: "输入",
-      outTok: "输出",
-      cached: "缓存",
-      latency: "平均延迟",
-      cacheHit: "缓存命中",
-      cacheHitTip: "命中 {0} / 输入 {1} tokens",
-      cacheNote: "后端未上报缓存命中,缓存不计入统计",
-      ttft: "首字延迟",
-      ttftTip: "第一个流式分片到达的平均耗时,统计 {0} / {1} 次流式调用 - 其余调用没有分片可计时",
-      reasoning: "思考",
-      reasoningTip: "后端单独上报的推理 token。它们已包含在输出计数里,不要重复相加",
-      est: "估算",
-      estTip: "后端未回传用量,按请求大小估算的调用数",
-      fail: "失败",
-      m: "模型",
-      ctx: "次数",
-      tin: "入",
-      tout: "出",
-      tcached: "缓存",
-      tavg: "平均 ms",
-      terr: "误",
-      log: "进程日志",
-      noCalls: "该时间段暂无调用。",
-      loading: "加载中...",
-      others: "其他 {0} 个",
-      noLog: "暂无进程输出。",
-      copyLog: "复制",
-      copied: "已复制",
-      followLog: "跟随",
-      saveFirst: "先填 Open WebUI 地址并保存,即可查看用量。",
-      usageUnknown: "该时间段用量未知 - 读取失败({reason})。这不等于零调用。",
-      usageStale: "显示的是 {ago} 前最后一次成功读取的数据 - 最新一次读取失败({reason})。",
-      usageNoSummary: "代理有响应,但没有返回汇总 - 该时间段是未知,不是空的。",
-      whyBusy: "上一个操作还没结束。",
-      whyRunning: "代理已在运行。",
-      whyNotRunning: "代理未在运行。",
-      whyNoPython: "没找到 Python,没有可以安装依赖的解释器。",
-      requests: "按请求明细",
-      requestsHint: "展开后才读取最近的调用明细 - 不展开不会产生这次读取。",
-      requestsNone: "代理没有返回任何单条调用记录。",
-      requestsStale: "请求明细读取失败({reason}) - 下面显示的是最后一次成功读到的内容。",
-      requestsStaleAgo: "请求明细已经 {ago} 没能读到了({reason}) - 下面这些行比这更旧。",
-      reqOk: "正常",
-      reqCut: "被截断",
-      exportCsv: "把这份明细下载为 CSV",
-      exported: "已导出 {0} 条请求为 CSV。",
-      trend: "每日趋势",
-      trendHint: "该时间段内每天的 token 量。完全没有记录的日子画成缺口,而不是当成零流量。",
-      trendInsufficient: "天数还不够画趋势 - 一个点不是曲线。",
-      trendZero: "这几天有调用记录,但没有 token。",
-      trendGaps: "这段窗口里有 {0} / {1} 天完全没有记录 - 画成缺口,而不是零流量。",
-      trendNoData: "没有记录",
-      trendTip: "{0} · {1} 次调用 · {2} tokens",
-      start: "启动",
-      stop: "停止",
-      login: "登录",
-      open: "Open WebUI chat2api",
-      stoppedByUser: "已停止，python 进程已结束。",
-      stopFailedAlive: "停止失败 - python 仍在运行:",
-      stopFailedPort: "停止失败 - 端口仍有响应:",
-      leftoverProcess: "上次运行遗留的进程:",
-      leftoverPort: "端口已被占用，但不是本会话启动的:",
-      already: "已在运行",
-      notRunning: "未在运行",
-      loginOk: "登录成功 - Open WebUI 凭据已保存。",
-      loginFail: "登录未保存新凭据 - 请查看进程日志。",
-      scanStarted: "扫描已开始 - 模型较多时需要一些时间，完成后会在这里提示。",
-      scanRunning: "扫描进行中 - 完成后在这里提示结果。",
-      cost: "成本",
-      pricing: "价格表 · 每百万 tokens",
-      currencyLbl: "货币符号",
-      priceIn: "输入",
-      priceCached: "缓存",
-      priceOut: "输出",
-      priceHint: "填写你实际支付的单价（每百万 tokens）。未填价的模型只统计、不计费。",
-      unpricedNote: "还有 {0} 个模型未填价。"
-    }
-  };
   var i18nSig = null;
   var i18nMerged = null;
+  var hostT = typeof opts.t === "function" ? opts.t : null;
+  var hostLang = typeof opts.lang === "function" ? opts.lang : null;
+  function activeLang() {
+    if (hostLang) {
+      try {
+        var v = hostLang();
+        if (v === "en" || v === "zh") return v;
+      } catch (e) {
+      }
+    }
+    return lang;
+  }
   function dicts() {
     return window.__dshOwuiI18n || {};
   }
   function mergedDict() {
-    if (i18nMerged && i18nSig === lang) return i18nMerged;
+    var now = activeLang();
+    if (i18nMerged && i18nSig === now) return i18nMerged;
     var en = Object.assign({}, FALLBACK.en);
-    i18nMerged = lang === "zh" ? Object.assign({}, en, FALLBACK.zh) : en;
-    i18nSig = lang;
+    i18nMerged = now === "zh" ? Object.assign({}, en, FALLBACK.zh) : en;
+    i18nSig = now;
     return i18nMerged;
   }
   function t(k) {
+    if (hostT) {
+      var hv = hostT(k);
+      if (hv !== k) return hv;
+    }
     var m = mergedDict();
     return m[k] != null ? m[k] : k;
   }
@@ -521,7 +101,8 @@ function createPanelInstance(opts) {
   function trMsg(s) {
     if (typeof s !== "string" || !s) return s;
     var MSG = msgs();
-    var d = (MSG[lang] || MSG.en)[normMsg(s)];
+    var now = activeLang();
+    var d = (MSG[now] || MSG.en)[normMsg(s)];
     if (d !== void 0) return d;
     for (var i = 0; i < MSG_PREFIX.length; i++) {
       if (MSG_PREFIX[i][0].test(s)) return t(MSG_PREFIX[i][1]) + s.replace(MSG_PREFIX[i][0], "");
@@ -536,10 +117,7 @@ function createPanelInstance(opts) {
     }
     renderAll();
   }
-  var btn = null;
-  var dotEl = null;
   var panel = document.createElement("div");
-  if (mode === "overlay") panel.id = "dsh-owui-panel";
   panel.className = "ow-panel";
   panel.innerHTML = '<div class="ow-hd"><div class="ow-hd-t"><div class="ow-hd-title"></div><div class="ow-hd-sub"></div></div><div class="ow-hd-actions"><span class="ow-lang" role="button" tabindex="0"></span><span class="ow-close" role="button" tabindex="0">&times;</span></div></div><div class="ow-notice" style="display:none"></div><div class="ow-body"><section class="ow-sec ow-home" data-sec="home"></section><section class="ow-sec" data-sec="usage" hidden></section><section class="ow-sec" data-sec="models" hidden></section><section class="ow-sec" data-sec="guide" hidden></section><section class="ow-sec" data-sec="config" hidden></section><section class="ow-sec" data-sec="log" hidden></section></div>';
   var tracked = [];
@@ -548,76 +126,10 @@ function createPanelInstance(opts) {
     tracked.push([el, type, fn]);
     return fn;
   }
-  if (mode === "overlay") {
-    btn = document.createElement("button");
-    btn.id = "dsh-owui-btn";
-    btn.className = "ow-pill";
-    btn.type = "button";
-    btn.innerHTML = '<span class="ow-pill-dot"></span><span class="ow-pill-lbl">OWUI</span>';
-    btn.title = t("open");
-    document.body.appendChild(btn);
-    dotEl = btn.querySelector(".ow-pill-dot");
-    document.body.appendChild(panel);
-  } else {
-    panel.classList.add("open", "ow-embedded");
-    var closeEl0 = panel.querySelector(".ow-close");
-    if (closeEl0) closeEl0.remove();
-    (mountEl || document.body).appendChild(panel);
-  }
-  function findShell() {
-    try {
-      var el = document.querySelector('[class*="scrollBody"]');
-      if (el && el.appendChild) return el;
-    } catch (e) {
-    }
-    if (!findShell._warned) {
-      findShell._warned = true;
-      console.warn("[dsh-owui-chat2api] DSH scroll container not found; overlay anchored to body");
-    }
-    return document.body;
-  }
-  function anchorOverlay() {
-    try {
-      var s = findShell();
-      var r = s.getBoundingClientRect();
-      if (!r || !r.width || !r.height) return false;
-      var gap = 28;
-      var rightAir = Math.round(window.innerWidth - r.right + gap);
-      btn.style.right = rightAir + "px";
-      btn.style.top = String(Math.round(r.top + 10)) + "px";
-      btn.style.left = "";
-      panel.style.right = rightAir + "px";
-      panel.style.top = String(Math.round(r.top + 56)) + "px";
-      panel.style.left = "";
-      watchShell(s);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-  if (mode === "overlay") track(window, "resize", anchorOverlay);
-  var shellObserver = null;
-  var observedShell = null;
-  function watchShell(s) {
-    if (observedShell === s) return;
-    observedShell = s;
-    if (shellObserver) {
-      try {
-        shellObserver.disconnect();
-      } catch (e) {
-      }
-      shellObserver = null;
-    }
-    if (typeof ResizeObserver === "undefined" || s === document.body) return;
-    try {
-      shellObserver = new ResizeObserver(function() {
-        if (!document.hidden) anchorOverlay();
-      });
-      shellObserver.observe(s);
-    } catch (e) {
-      shellObserver = null;
-    }
-  }
+  panel.classList.add("open", "ow-embedded");
+  var closeEl0 = panel.querySelector(".ow-close");
+  if (closeEl0) closeEl0.remove();
+  (mountEl || document.body).appendChild(panel);
   var secHome = panel.querySelector('[data-sec="home"]');
   var secConfig = panel.querySelector('[data-sec="config"]');
   var secUsage = panel.querySelector('[data-sec="usage"]');
@@ -662,38 +174,18 @@ function createPanelInstance(opts) {
     if (nav.hasAttribute("data-back")) navTo("home");
     else navTo(nav.getAttribute("data-view"));
   });
-  if (mode === "overlay") {
-    track(btn, "click", function() {
-      var willOpen = !panel.classList.contains("open");
-      panel.classList.toggle("open");
-      if (willOpen) poll();
-      anchorOverlay();
-    });
-    track(btn, "keydown", function(e) {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        btn.click();
-      }
-    });
-    track(document, "pointerdown", function(e) {
-      if (!panel.classList.contains("open")) return;
-      if (panel.contains(e.target) || btn.contains(e.target)) return;
-      panel.classList.remove("open");
-    });
-  }
   var closeEl = panel.querySelector(".ow-close");
   if (closeEl) track(closeEl, "click", function() {
     panel.classList.remove("open");
   });
   var langEl = panel.querySelector(".ow-lang");
-  if (langEl) track(langEl, "click", function() {
-    setLang(lang === "zh" ? "en" : "zh");
-  });
+  function flipLang() {
+    if (!hostT) setLang(activeLang() === "zh" ? "en" : "zh");
+  }
+  if (langEl) track(langEl, "click", flipLang);
   [[closeEl, function() {
     panel.classList.remove("open");
-  }], [langEl, function() {
-    setLang(lang === "zh" ? "en" : "zh");
-  }]].forEach(function(pair) {
+  }], [langEl, flipLang]].forEach(function(pair) {
     if (!pair[0]) return;
     track(pair[0], "keydown", function(e) {
       if (e.key === "Enter" || e.key === " ") {
@@ -962,12 +454,12 @@ function createPanelInstance(opts) {
           var usageCell = r.usageKnown ? fmtC(r.calls) : '<span class="ow-model-unknown">' + esc(t("noRecord")) + "</span>";
           var busyRow = modelsBusy === r.id;
           var btnLbl = r.disabled ? t("enable") : t("disable");
-          var btn2 = '<button type="button" class="ow-log-btn ow-model-btn' + (r.disabled ? " on" : "") + '" data-model-toggle="' + esc(r.id) + '" data-model-enable="' + (r.disabled ? "1" : "0") + '"' + (busyRow ? " disabled" : "") + ' title="' + esc(busyRow ? t("working") : r.disabled ? t("enableHint") : t("disableHint")) + '">' + esc(busyRow ? "…" : btnLbl) + "</button>";
+          var btn = '<button type="button" class="ow-log-btn ow-model-btn' + (r.disabled ? " on" : "") + '" data-model-toggle="' + esc(r.id) + '" data-model-enable="' + (r.disabled ? "1" : "0") + '"' + (busyRow ? " disabled" : "") + ' title="' + esc(busyRow ? t("working") : r.disabled ? t("enableHint") : t("disableHint")) + '">' + esc(busyRow ? "…" : btnLbl) + "</button>";
           var title = r.id;
           if (r.ownedBy) title += " · " + r.ownedBy;
           if (r.declared) title += " · " + t("declaredToDsh");
           else if (!r.disabled) title += " · " + t("notDeclared");
-          body += '<div class="ow-mrow' + (r.disabled ? " off" : "") + '"><div class="ow-mrow-top"><span class="ow-mrow-nm" title="' + esc(title) + '">' + esc(r.name || r.id) + "</span>" + btn2 + '</div><div class="ow-mrow-tags"><span class="ow-chip ' + (r.declared ? "ok" : "warn") + '">' + esc(r.declared ? t("declared") : t("notDeclaredChip")) + "</span>" + (r.disabled ? '<span class="ow-chip warn">' + esc(t("disabledChip")) + "</span>" : "") + '<span class="ow-chip">' + esc(t("context")) + " " + ctx + '</span><span class="ow-chip">' + esc(t("levels")) + " " + lv + '</span><span class="ow-chip">' + esc(t("todayCalls")) + " " + usageCell + "</span></div></div>";
+          body += '<div class="ow-mrow' + (r.disabled ? " off" : "") + '"><div class="ow-mrow-top"><span class="ow-mrow-nm" title="' + esc(title) + '">' + esc(r.name || r.id) + "</span>" + btn + '</div><div class="ow-mrow-tags"><span class="ow-chip ' + (r.declared ? "ok" : "warn") + '">' + esc(r.declared ? t("declared") : t("notDeclaredChip")) + "</span>" + (r.disabled ? '<span class="ow-chip warn">' + esc(t("disabledChip")) + "</span>" : "") + '<span class="ow-chip">' + esc(t("context")) + " " + ctx + '</span><span class="ow-chip">' + esc(t("levels")) + " " + lv + '</span><span class="ow-chip">' + esc(t("todayCalls")) + " " + usageCell + "</span></div></div>";
         }
         body += "</div>";
         var stale = data.stale || [];
@@ -1258,18 +750,14 @@ function createPanelInstance(opts) {
     if (s === "stopped") return { key: "stopped", cls: "dim", color: "var(--dsw-alias-label-secondary)" };
     return { key: "unknown", cls: "dim", color: "var(--dsw-alias-label-secondary)" };
   }
-  function updatePill(m) {
-    if (!dotEl) return;
-    try {
-      dotEl.style.setProperty("--ow-pill", m.color);
-    } catch (e) {
-    }
-  }
   function renderHeader() {
     panel.querySelector(".ow-hd-title").textContent = t("title");
     panel.querySelector(".ow-hd-sub").textContent = t("subtitle");
-    panel.querySelector(".ow-lang").textContent = lang === "zh" ? "EN" : "中文";
-    if (btn) btn.title = t("open");
+    var langEl2 = panel.querySelector(".ow-lang");
+    if (langEl2) {
+      langEl2.style.display = hostT ? "none" : "";
+      langEl2.textContent = activeLang() === "zh" ? "EN" : "中文";
+    }
   }
   function whyAttr(reason) {
     return reason ? ' disabled title="' + esc(reason) + '"' : "";
@@ -1321,7 +809,6 @@ function createPanelInstance(opts) {
     if (!secHome) return;
     var st = snap && snap.runtimeStatus || null;
     var m = stateMeta();
-    updatePill(m);
     var meta = [];
     if (st && st.pid) meta.push("pid " + st.pid);
     if (st && st.startedAt) meta.push(t("started") + " " + new Date(st.startedAt).toLocaleTimeString());
@@ -1702,8 +1189,8 @@ function createPanelInstance(opts) {
     body.innerHTML = renderRequestRows();
     var sum = secUsage.querySelector(".ow-req-sum .ow-log-sum-lbl");
     if (sum) sum.textContent = t("requests") + (recent ? " · " + recent.length : "");
-    var btn2 = secUsage.querySelector('[data-req-csv="1"]');
-    if (btn2) btn2.disabled = !(recent && recent.length);
+    var btn = secUsage.querySelector('[data-req-csv="1"]');
+    if (btn) btn.disabled = !(recent && recent.length);
   }
   function logSev(line) {
     if (/error|traceback|exception|failed|fail|refused|denied|could not|couldn't|not found|invalid|fatal|timed out|spawn/i.test(line)) return "err";
@@ -1855,49 +1342,10 @@ function createPanelInstance(opts) {
     if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.?0+$/, "") + "K";
     return String(n);
   }
-  function isDark() {
-    return !!(document.body && document.body.hasAttribute("data-ds-dark-theme"));
-  }
-  function applyMode() {
-    var d = isDark();
-    panel.classList.toggle("ow-dark", d);
-    panel.classList.toggle("ow-light", !d);
-  }
   var destroyed = false;
   var timers = [];
-  var themeObserver = null;
-  applyMode();
-  if (typeof MutationObserver !== "undefined" && document.body) {
-    try {
-      themeObserver = new MutationObserver(function() {
-        applyMode();
-        if (mode === "overlay") anchorOverlay();
-      });
-      themeObserver.observe(document.body, { attributes: true, attributeFilter: ["data-ds-dark-theme"] });
-    } catch (e) {
-      themeObserver = null;
-    }
-  }
   renderAll();
   poll();
-  if (mode === "overlay") {
-    anchorOverlay();
-    var repin = setTimeout(anchorOverlay, 400);
-    timers.push(repin);
-    var anchorHits = 0;
-    var anchorTimer = setInterval(function() {
-      if (document.hidden) return;
-      if (anchorOverlay()) {
-        anchorHits += 1;
-        if (anchorHits >= 5) {
-          clearInterval(anchorTimer);
-        }
-      } else {
-        anchorHits = 0;
-      }
-    }, 800);
-    timers.push(anchorTimer);
-  }
   function usageTick() {
     if (destroyed || document.hidden || !panel.classList.contains("open")) return;
     var cfg = snap && snap.config || form || {};
@@ -1909,16 +1357,6 @@ function createPanelInstance(opts) {
     if (destroyed || document.hidden || !panel.classList.contains("open")) return;
     poll();
   }, 3e3));
-  if (mode === "overlay") {
-    timers.push(setInterval(function() {
-      if (destroyed || document.hidden || panel.classList.contains("open")) return;
-      api("status").then(function(r) {
-        snap = r || snap;
-        updatePill(stateMeta());
-      }).catch(function() {
-      });
-    }, 1e4));
-  }
   timers.push(setInterval(usageTick, 8e3));
   function destroyInstance() {
     destroyed = true;
@@ -1928,20 +1366,6 @@ function createPanelInstance(opts) {
       } catch (e) {
       }
     }
-    if (shellObserver) {
-      try {
-        shellObserver.disconnect();
-      } catch (e) {
-      }
-      shellObserver = null;
-    }
-    if (themeObserver) {
-      try {
-        themeObserver.disconnect();
-      } catch (e) {
-      }
-      themeObserver = null;
-    }
     for (var j = 0; j < tracked.length; j++) {
       try {
         tracked[j][0].removeEventListener(tracked[j][1], tracked[j][2]);
@@ -1950,15 +1374,11 @@ function createPanelInstance(opts) {
     }
     tracked.length = 0;
     try {
-      if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
-    } catch (e) {
-    }
-    try {
       if (panel.parentNode) panel.parentNode.removeChild(panel);
     } catch (e) {
     }
   }
-  return { destroy: destroyInstance, setLang };
+  return { destroy: destroyInstance, setLang, rerender: renderAll };
 }
 function ttftAverage(summary) {
   const s = summary || {};
@@ -2167,8 +1587,451 @@ function connectGuide(cfg, opts) {
     warnings
   };
 }
+var FALLBACK;
 var init_panel = __esm({
   "lib/panel.js"() {
+    FALLBACK = {
+      en: {
+        title: "Open WebUI chat2api",
+        subtitle: "Manage the bundled reverse proxy and watch its usage.",
+        tabTitle: "OWUI Console",
+        tabDesc: "Open WebUI proxy status, config and usage",
+        running: "Running",
+        stopped: "Stopped",
+        exited: "Exited",
+        crashed: "Crashed",
+        orphaned: "Leftover process",
+        unknown: "Unknown",
+        started: "started",
+        exitInfo: "exit {0} sig {1}",
+        ready: "Ready",
+        attention: "Attention",
+        ok: "OK",
+        missing: "Missing",
+        python: "Python",
+        deps: "Deps",
+        installDeps: "Install dependencies",
+        installDepsHint: "Runs pip install requests playwright, then playwright install chromium, with the Python found above - no terminal needed.",
+        installDepsRunning: "Installing dependencies - this can take a few minutes (a browser download is part of it).",
+        installDepsStep: "Installing:",
+        installDepsDone: "Dependencies installed - the check above should turn Ready.",
+        installDepsFailed: "Dependency install failed:",
+        installDepsStarted: "Dependency install started - progress appears in the process log.",
+        config: "Configuration",
+        dir: "chat2api directory",
+        dirHint: "Leave empty to run the copy bundled with this plugin (recommended). Only set it to point at a separate checkout.",
+        dirEffective: "Running from:",
+        dirSourceBundled: "bundled with the plugin",
+        dirSourceCustom: "your own copy (confirmed)",
+        dirSourceStale: "a stale install copy was ignored",
+        dirSourceMissing: "no chat2api.py there, using the bundled copy",
+        dirSourceUnconfirmed: "not confirmed yet - press Confirm directory, until then the bundled copy runs",
+        dirSourceChanged: "chat2api.py changed since it was confirmed - press Confirm directory to accept it",
+        dirSourceInvalid: "not an absolute path - using the bundled copy",
+        dirConfirm: "Confirm directory",
+        dirConfirmHint: "Records a fingerprint of chat2api.py so a swapped script cannot be started later.",
+        dirConfirmed: "Directory confirmed - the custom copy will now run.",
+        lockedByRow: "set in Settings > Plugins",
+        lockedByRowHint: "This field is set in the plugin settings row, which wins over the panel. Change it there; the panel cannot override it.",
+        refusedByRow: "Kept the value from Settings > Plugins: {fields}",
+        baseUrl: "Open WebUI URL",
+        host: "Host",
+        port: "Port",
+        autoStart: "Start automatically with DSH",
+        save: "Save",
+        saved: "Saved",
+        retention: "Keep history for (days)",
+        retentionHint: "Calls older than this are pruned from the usage database. 0 keeps everything. The proxy applies it the next time it starts, so nothing is deleted by saving this field.",
+        retentionInvalid: "Enter a whole number of days, 0 or more.",
+        apiKey: "Inbound key",
+        apiKeyHint: "Leave empty for no key, which is right when the proxy listens on this machine only. Set one before binding to 0.0.0.0 or a LAN address: the origin check stops other web pages, but it cannot stop another computer from reaching an open port. The proxy picks it up the next time it starts.",
+        models: "Models",
+        modelsHint: "What the backend serves right now, what DSH was told about, and which thinking levels each model actually accepted when probed. A model you switch off here is left out of the next sync on purpose.",
+        modelsSettingsPath: "Declared in {0}.",
+        modelsNone: "The backend is answering but serves no models.",
+        modelsStale: "The model list has not been readable for {ago} ({reason}) - what you see below is older than that.",
+        modelsUnreadable: "The model list could not be read at all ({reason}). This is not an empty backend - nothing has been read yet.",
+        modelsPartial: "Read only in part: {0}. The columns that come from those sources are missing, not empty.",
+        modelsStaleDecl: "{0} model(s) are declared to DSH but no longer served: {1}. The next sync removes them.",
+        model: "Model",
+        context: "Context",
+        levels: "Thinking levels",
+        todayCalls: "Calls today",
+        contextUnknown: "not published",
+        levelsUnknown: "not probed",
+        levelsNone: "accepts none",
+        noRecord: "no record",
+        declaredToDsh: "declared to DSH",
+        notDeclared: "not declared to DSH yet",
+        // The overview and its doors. `back` is the label of the one control that
+        // leaves a sub-page, so it is also what a screen reader announces.
+        back: "Back",
+        home: "Overview",
+        usageSub: "Calls, tokens, cost and trend",
+        modelsSub: "What the backend serves and what DSH knows",
+        modelsCount: "{0} models",
+        modelsUnit: "models",
+        undeclaredN: "{0} not declared",
+        allDeclared: "all declared",
+        notConfigured: "Not configured yet",
+        autoStartOn: "autostart on",
+        autoStartOff: "autostart off",
+        logLines: "{0} lines",
+        rangeLbl: "Range:",
+        declared: "declared",
+        notDeclaredChip: "not declared",
+        disabledChip: "disabled",
+        enable: "Enable",
+        disable: "Disable",
+        working: "Working…",
+        enableHint: "Declare this model to DSH again, so it shows up in the model picker.",
+        disableHint: "Stop declaring this model to DSH. It stays in the backend; DSH just stops listing it.",
+        modelEnabled: "Enabled - declared again in ~/.dsh/settings.yaml. Restart DSH to see it in the picker.",
+        modelDisabled: "Disabled - removed from ~/.dsh/settings.yaml. Restart DSH to drop it from the picker.",
+        modelUnchanged: "Nothing to change: the settings file already said this.",
+        modelToggleFailed: "The model switch did not go through.",
+        srcBackend: "backend",
+        srcProbe: "probe cache",
+        srcUsage: "usage",
+        srcSettings: "settings.yaml",
+        guide: "Connect",
+        guideWildcard: "The proxy is bound to {0}, so the address below is the one to dial from this machine.",
+        guideExposed: "The proxy is bound to {0}:{1}, so any machine that can reach this port can send requests through it. It does not check the Authorization header it receives - it only ever forwards with your own Open WebUI credentials. Bind it to 127.0.0.1 unless you mean to share it.",
+        guideNoAuth: "The Authorization header a client sends is not checked: this proxy always uses the Open WebUI credentials saved on this machine. That is safe only while it listens on loopback.",
+        guideNoModels: "No model is known yet, so the snippets below use a placeholder id. Open this page again once the backend answers.",
+        guideFoot: "Point any OpenAI-compatible client at the base URL above. /v1/messages takes Anthropic clients and requires max_tokens; /v1/responses speaks the Responses API.",
+        epChat: "OpenAI Chat Completions",
+        epMessages: "Anthropic Messages",
+        epMessagesNote: "max_tokens is required",
+        epResponses: "OpenAI Responses",
+        epModels: "the models this proxy will forward",
+        epUsage: "the numbers on this page",
+        epHealth: "is it up",
+        endpoints: "Endpoints",
+        snipCurl: "curl",
+        snipCurlAnthropic: "curl (Anthropic)",
+        snipDsh: "DSH provider",
+        effortScan: "Sync models & reasoning levels",
+        effortScanHint: "Discovers models through the proxy, probes every reasoning level, and declares only the levels each model accepts into ~/.dsh/settings.yaml (backed up first). Also drops models deleted in Open WebUI. Restart DSH to apply.",
+        effortRescan: "Force re-scan",
+        effortRescanHint: "Ignore cached probe results and re-probe every model - use after the backend gains or renames models.",
+        effortScanHintShort: "Probes each reasoning level and declares only what the backend accepts - writes ~/.dsh/settings.yaml, after a backup.",
+        effortScanPatched: "Patched:",
+        effortScanAlready: "already:",
+        effortScanSkipped: "not in a matched provider:",
+        effortScanRepaired: "Levels corrected:",
+        effortScanLevels: "Levels:",
+        effortScanModelsAdded: "Models added:",
+        effortScanModelsAlready: "models already present:",
+        effortScanRemoved: "Removed (no longer in Open WebUI):",
+        effortScanProviderCreated: "Auto-created provider:",
+        effortScanSettingsCreated: "Created ~/.dsh/settings.yaml (DSH merges it into the profile on the next start).",
+        effortScanDone: "Nothing to change.",
+        effortScanRestart: " - restart DSH to apply.",
+        usage: "Usage",
+        status: "Status",
+        today: "Today",
+        yesterday: "Yesterday",
+        month: "Month",
+        cumulative: "Cumulative",
+        calls: "Calls",
+        inTok: "In",
+        outTok: "Out",
+        cached: "Cached",
+        latency: "Avg latency",
+        cacheHit: "Cache hit",
+        cacheHitTip: "Cached tokens: {0} of {1} prompt",
+        cacheNote: "Backend does not report cache hits - cache not counted",
+        ttft: "First token",
+        ttftTip: "Average time to the first streamed chunk, over {0} of {1} streamed calls - the rest produced no chunk to time",
+        reasoning: "Thinking",
+        reasoningTip: "Reasoning tokens reported by the backend. They are already inside the output count, so do not add them again",
+        est: "Estimated",
+        estTip: "Calls whose usage was estimated because the backend returned no usage data",
+        fail: "Failed",
+        m: "Model",
+        ctx: "Count",
+        tin: "In",
+        tout: "Out",
+        tcached: "Cached",
+        tavg: "Avg ms",
+        terr: "Err",
+        log: "Process log",
+        noCalls: "No calls in this range.",
+        loading: "Loading...",
+        others: "Other {0}",
+        noLog: "No process output yet.",
+        copyLog: "Copy",
+        copied: "Copied",
+        followLog: "Follow",
+        saveFirst: "Set the Open WebUI URL and save to enable the dashboard.",
+        usageUnknown: "Usage is unknown for this range - the read failed ({reason}). This is not the same as zero calls.",
+        usageStale: "Showing the last successful read from {ago} ago - the newest read failed ({reason}).",
+        usageNoSummary: "The proxy answered but returned no summary - this range is unknown, not empty.",
+        whyBusy: "A previous action is still finishing.",
+        whyRunning: "The proxy is already running.",
+        whyNotRunning: "The proxy is not running.",
+        whyNoPython: "Python was not found, so there is nothing to install into.",
+        requests: "Requests",
+        requestsHint: "Open this to read the last calls one by one - nothing is fetched until you do.",
+        requestsNone: "The proxy returned no individual calls for this read.",
+        requestsStale: "The request list could not be read ({reason}) - what is shown below is the last list that could.",
+        requestsStaleAgo: "The request list could not be read for {ago} ({reason}) - the rows below are older than that.",
+        reqOk: "ok",
+        reqCut: "interrupted",
+        exportCsv: "Download these requests as CSV",
+        exported: "Exported {0} requests as CSV.",
+        trend: "Daily trend",
+        trendHint: "Tokens per day in this range. A day with no recorded calls is drawn as a gap, not as zero traffic.",
+        trendInsufficient: "Not enough days yet to draw a trend - one value is not a curve.",
+        trendZero: "These days recorded calls but no tokens.",
+        trendGaps: "{0} of {1} days in this window recorded nothing at all - drawn as gaps, not as zero traffic.",
+        trendNoData: "nothing recorded",
+        trendTip: "{0} · {1} calls · {2} tokens",
+        start: "Start",
+        stop: "Stop",
+        login: "Login",
+        open: "Open WebUI chat2api",
+        stoppedByUser: "Stopped - the python process is gone.",
+        stopFailedAlive: "Stop failed - python is still alive:",
+        stopFailedPort: "Stop failed - something still serves the port:",
+        leftoverProcess: "Leftover process from a previous run:",
+        leftoverPort: "Something already serves the port:",
+        already: "already running",
+        notRunning: "not running",
+        loginOk: "Logged in - Open WebUI credential saved.",
+        loginFail: "Login did not save a new credential - check the process log.",
+        scanStarted: "Scan started - many models can take a while; the result appears here when it finishes.",
+        scanRunning: "Scan running - the result will appear here when it finishes.",
+        cost: "Cost",
+        pricing: "Prices · per 1M tokens",
+        currencyLbl: "Currency symbol",
+        priceIn: "In",
+        priceCached: "Cached",
+        priceOut: "Out",
+        priceHint: "What you actually pay per million tokens. Unpriced models are counted but never billed.",
+        unpricedNote: "{0} model(s) have no price yet."
+      },
+      zh: {
+        title: "Open WebUI chat2api",
+        subtitle: "管理内置反代并查看用量。",
+        tabTitle: "OWUI 控制台",
+        tabDesc: "Open WebUI 代理的状态、配置与用量",
+        running: "运行中",
+        stopped: "已停止",
+        exited: "已退出",
+        crashed: "崩溃",
+        orphaned: "残留进程",
+        unknown: "未知",
+        started: "启动于",
+        exitInfo: "退出 {0} 信号 {1}",
+        ready: "就绪",
+        attention: "需注意",
+        ok: "正常",
+        missing: "缺失",
+        python: "Python",
+        deps: "依赖",
+        installDeps: "一键安装依赖",
+        installDepsHint: "用上面找到的 Python 自动执行 pip install requests playwright 和 playwright install chromium,不用打开终端。",
+        installDepsRunning: "正在安装依赖 - 需要几分钟(其中包含浏览器下载)。",
+        installDepsStep: "正在安装:",
+        installDepsDone: '依赖已安装 - 上面的检查应变为"就绪"。',
+        installDepsFailed: "依赖安装失败:",
+        installDepsStarted: "已开始安装依赖 - 进度见进程日志。",
+        config: "配置",
+        dir: "chat2api 目录",
+        dirHint: "留空 = 用插件自带的那份(推荐)。只有要指向另一份 checkout 时才填。",
+        dirEffective: "实际使用:",
+        dirSourceBundled: "插件自带",
+        dirSourceCustom: "你指定的副本(已确认)",
+        dirSourceStale: "已忽略旧的安装副本",
+        dirSourceMissing: "该目录下没有 chat2api.py,已改用插件自带",
+        dirSourceUnconfirmed: '尚未确认 - 点"确认目录",在此之前使用插件自带的那份',
+        dirSourceChanged: 'chat2api.py 在确认后被改动 - 点"确认目录"接受新内容',
+        dirSourceInvalid: "不是绝对路径 - 已改用插件自带",
+        dirConfirm: "确认目录",
+        dirConfirmHint: "记录 chat2api.py 的指纹,之后被替换的脚本无法启动。",
+        dirConfirmed: "目录已确认 - 现在会使用你指定的那份。",
+        lockedByRow: "由 设置 > 插件 指定",
+        lockedByRowHint: "该字段在插件设置行里设了值,优先级高于面板。请到那里修改,面板无法覆盖。",
+        refusedByRow: "已保留 设置 > 插件 里的值: {fields}",
+        baseUrl: "Open WebUI 地址",
+        host: "主机",
+        port: "端口",
+        autoStart: "随 DSH 自动启动",
+        save: "保存",
+        saved: "已保存",
+        retention: "历史保留天数",
+        retentionHint: "早于这个天数的调用会从用量库里删除。填 0 表示永久保留。代理在下次启动时才执行,所以保存这个字段本身不会删掉任何东西。",
+        retentionInvalid: "请填一个 0 或更大的整数天数。",
+        apiKey: "入站密钥",
+        apiKeyHint: "留空表示不校验密钥,代理只监听本机时这是正确的。若要绑定 0.0.0.0 或局域网地址,请先设一个:来源检查能挡住别的网页,但挡不住另一台电脑直接连上这个端口。代理在下次启动时才读取它。",
+        models: "模型",
+        modelsHint: "后端此刻提供什么、DSH 被声明了什么、以及探测时每个模型真正接受了哪些思考档位。在这里关掉的模型,下次同步会故意跳过。",
+        modelsSettingsPath: "声明写在 {0}。",
+        modelsNone: "后端能应答,但一个模型都不提供。",
+        modelsStale: "模型列表已经 {ago} 没能读到了({reason}) - 下面显示的是那之前的内容。",
+        modelsUnreadable: "模型列表一次都没能读到({reason})。这不是后端没有模型,而是还没读到过。",
+        modelsPartial: "只读到一部分:{0}。来自这些来源的列是缺失的,不是空的。",
+        modelsStaleDecl: "有 {0} 个模型已声明给 DSH,但后端不再提供:{1}。下次同步会移除它们。",
+        model: "模型",
+        context: "上下文",
+        levels: "思考档位",
+        todayCalls: "今日调用",
+        contextUnknown: "未公布",
+        levelsUnknown: "未探测",
+        levelsNone: "不接受任何档位",
+        noRecord: "无记录",
+        declaredToDsh: "已声明给 DSH",
+        notDeclared: "尚未声明给 DSH",
+        back: "返回",
+        home: "总览",
+        usageSub: "调用、Token、成本与趋势",
+        modelsSub: "后端提供什么、DSH 知道什么",
+        modelsCount: "{0} 个模型",
+        modelsUnit: "个模型",
+        undeclaredN: "{0} 个未声明",
+        allDeclared: "全部已声明",
+        notConfigured: "尚未配置后端",
+        autoStartOn: "自动启动已开",
+        autoStartOff: "自动启动已关",
+        logLines: "{0} 行",
+        rangeLbl: "范围:",
+        declared: "已声明",
+        notDeclaredChip: "未声明",
+        disabledChip: "已停用",
+        enable: "启用",
+        disable: "禁用",
+        working: "处理中…",
+        enableHint: "重新把这个模型声明给 DSH,让它出现在模型选择器里。",
+        disableHint: "不再把这个模型声明给 DSH。它仍在后端,只是 DSH 不再列出它。",
+        modelEnabled: "已启用 - 重新写入 ~/.dsh/settings.yaml。重启 DSH 后出现在模型选择器里。",
+        modelDisabled: "已禁用 - 已从 ~/.dsh/settings.yaml 移除。重启 DSH 后从选择器里消失。",
+        modelUnchanged: "无需改动:配置文件里已经是这个状态了。",
+        modelToggleFailed: "这次切换没有成功。",
+        srcBackend: "后端",
+        srcProbe: "探测缓存",
+        srcUsage: "用量",
+        srcSettings: "settings.yaml",
+        guide: "接入",
+        guideWildcard: "代理监听在 {0},所以下面这个地址是本机要用的那个。",
+        guideExposed: "代理监听在 {0}:{1},所以任何能连到这个端口的机器都能通过它发请求。它不校验收到的 Authorization 头 - 永远只用本机保存的 Open WebUI 凭证转发。除非你确实要共享,否则请绑回 127.0.0.1。",
+        guideNoAuth: "客户端发来的 Authorization 头不会被校验:这个代理永远使用本机保存的 Open WebUI 凭证。这只在它监听回环地址时才是安全的。",
+        guideNoModels: "还不知道有哪些模型,所以下面的示例用占位 id。等后端有应答后再打开这一页。",
+        guideFoot: "把任何 OpenAI 兼容客户端指向上面这个 base URL 即可。/v1/messages 给 Anthropic 客户端用且必须带 max_tokens;/v1/responses 走 Responses API。",
+        epChat: "OpenAI Chat Completions",
+        epMessages: "Anthropic Messages",
+        epMessagesNote: "必须带 max_tokens",
+        epResponses: "OpenAI Responses",
+        epModels: "这个代理会转发的模型",
+        epUsage: "本页这些数字的来源",
+        epHealth: "还活着吗",
+        snipCurl: "curl",
+        snipCurlAnthropic: "curl(Anthropic)",
+        snipDsh: "DSH 提供方配置",
+        effortScan: "一键同步模型与推理等级",
+        effortScanHint: "扫描后端模型,逐个档位探测每个模型能接受的 reasoning_effort,只声明真正被接受的档位,写入 ~/.dsh/settings.yaml(自动备份),并把 Open WebUI 中已删除的模型从列表移除。重启 DSH 生效。",
+        effortRescan: "强制重扫",
+        effortRescanHint: "忽略缓存,重新探测所有模型 - 后端新增或改名模型后使用。",
+        effortScanHintShort: "逐个探测可用档位,只声明后端真正接受的 - 写入 ~/.dsh/settings.yaml(先备份)。",
+        endpoints: "端点",
+        effortScanPatched: "已写入:",
+        effortScanAlready: "已有:",
+        effortScanSkipped: "不在匹配的 provider 列表:",
+        effortScanRepaired: "已修正等级:",
+        effortScanLevels: "推理等级:",
+        effortScanModelsAdded: "已添加模型:",
+        effortScanModelsAlready: "模型已存在:",
+        effortScanRemoved: "已移除（Open WebUI 中已不存在）:",
+        effortScanProviderCreated: "已自动创建模型提供方:",
+        effortScanSettingsCreated: "已新建 ~/.dsh/settings.yaml（DSH 下次启动时合并进 profile）。",
+        effortScanDone: "无需改动。",
+        effortScanRestart: " - 重启 DSH 生效。",
+        usage: "用量",
+        status: "状态",
+        today: "今天",
+        yesterday: "昨天",
+        month: "本月",
+        cumulative: "累计",
+        calls: "调用",
+        inTok: "输入",
+        outTok: "输出",
+        cached: "缓存",
+        latency: "平均延迟",
+        cacheHit: "缓存命中",
+        cacheHitTip: "命中 {0} / 输入 {1} tokens",
+        cacheNote: "后端未上报缓存命中,缓存不计入统计",
+        ttft: "首字延迟",
+        ttftTip: "第一个流式分片到达的平均耗时,统计 {0} / {1} 次流式调用 - 其余调用没有分片可计时",
+        reasoning: "思考",
+        reasoningTip: "后端单独上报的推理 token。它们已包含在输出计数里,不要重复相加",
+        est: "估算",
+        estTip: "后端未回传用量,按请求大小估算的调用数",
+        fail: "失败",
+        m: "模型",
+        ctx: "次数",
+        tin: "入",
+        tout: "出",
+        tcached: "缓存",
+        tavg: "平均 ms",
+        terr: "误",
+        log: "进程日志",
+        noCalls: "该时间段暂无调用。",
+        loading: "加载中...",
+        others: "其他 {0} 个",
+        noLog: "暂无进程输出。",
+        copyLog: "复制",
+        copied: "已复制",
+        followLog: "跟随",
+        saveFirst: "先填 Open WebUI 地址并保存,即可查看用量。",
+        usageUnknown: "该时间段用量未知 - 读取失败({reason})。这不等于零调用。",
+        usageStale: "显示的是 {ago} 前最后一次成功读取的数据 - 最新一次读取失败({reason})。",
+        usageNoSummary: "代理有响应,但没有返回汇总 - 该时间段是未知,不是空的。",
+        whyBusy: "上一个操作还没结束。",
+        whyRunning: "代理已在运行。",
+        whyNotRunning: "代理未在运行。",
+        whyNoPython: "没找到 Python,没有可以安装依赖的解释器。",
+        requests: "按请求明细",
+        requestsHint: "展开后才读取最近的调用明细 - 不展开不会产生这次读取。",
+        requestsNone: "代理没有返回任何单条调用记录。",
+        requestsStale: "请求明细读取失败({reason}) - 下面显示的是最后一次成功读到的内容。",
+        requestsStaleAgo: "请求明细已经 {ago} 没能读到了({reason}) - 下面这些行比这更旧。",
+        reqOk: "正常",
+        reqCut: "被截断",
+        exportCsv: "把这份明细下载为 CSV",
+        exported: "已导出 {0} 条请求为 CSV。",
+        trend: "每日趋势",
+        trendHint: "该时间段内每天的 token 量。完全没有记录的日子画成缺口,而不是当成零流量。",
+        trendInsufficient: "天数还不够画趋势 - 一个点不是曲线。",
+        trendZero: "这几天有调用记录,但没有 token。",
+        trendGaps: "这段窗口里有 {0} / {1} 天完全没有记录 - 画成缺口,而不是零流量。",
+        trendNoData: "没有记录",
+        trendTip: "{0} · {1} 次调用 · {2} tokens",
+        start: "启动",
+        stop: "停止",
+        login: "登录",
+        open: "Open WebUI chat2api",
+        stoppedByUser: "已停止，python 进程已结束。",
+        stopFailedAlive: "停止失败 - python 仍在运行:",
+        stopFailedPort: "停止失败 - 端口仍有响应:",
+        leftoverProcess: "上次运行遗留的进程:",
+        leftoverPort: "端口已被占用，但不是本会话启动的:",
+        already: "已在运行",
+        notRunning: "未在运行",
+        loginOk: "登录成功 - Open WebUI 凭据已保存。",
+        loginFail: "登录未保存新凭据 - 请查看进程日志。",
+        scanStarted: "扫描已开始 - 模型较多时需要一些时间，完成后会在这里提示。",
+        scanRunning: "扫描进行中 - 完成后在这里提示结果。",
+        cost: "成本",
+        pricing: "价格表 · 每百万 tokens",
+        currencyLbl: "货币符号",
+        priceIn: "输入",
+        priceCached: "缓存",
+        priceOut: "输出",
+        priceHint: "填写你实际支付的单价（每百万 tokens）。未填价的模型只统计、不计费。",
+        unpricedNote: "还有 {0} 个模型未填价。"
+      }
+    };
   }
 });
 
@@ -2205,6 +2068,19 @@ function OwuiGlyph(props) {
     return React.createElement("path", { key: "p" + i, d });
   }));
 }
+var LOCALE_NS = "dsh-owui-chat2api";
+var hostCtx = null;
+var hostTr = null;
+function hostLangNow() {
+  if (!hostCtx) return null;
+  try {
+    var snap = hostCtx.locale.getSnapshot();
+    var id = String(snap && snap.active || "");
+    return id.slice(0, 2) === "zh" ? "zh" : "en";
+  } catch (e) {
+    return null;
+  }
+}
 function owuiLang() {
   try {
     var s = localStorage.getItem("dsh-owui-lang");
@@ -2213,11 +2089,24 @@ function owuiLang() {
     return "en";
   }
 }
+function ownText(key) {
+  var d = panelCore.FALLBACK[owuiLang()] || panelCore.FALLBACK.en;
+  return d[key];
+}
+function hostText(key) {
+  if (!hostTr) return null;
+  try {
+    var v = hostTr(key);
+    return v === key ? null : v;
+  } catch (e) {
+    return null;
+  }
+}
 function owuiTitle() {
-  return owuiLang() === "zh" ? "OWUI 控制台" : "OWUI Console";
+  return hostText("tabTitle") || ownText("tabTitle");
 }
 function owuiDescription() {
-  return owuiLang() === "zh" ? "Open WebUI 代理的状态、配置与用量" : "Open WebUI proxy status, config and usage";
+  return hostText("tabDesc") || ownText("tabDesc");
 }
 function OwuiPanelBody() {
   var ref = React.useRef(null);
@@ -2233,11 +2122,37 @@ function OwuiPanelBody() {
     }
     var inst = null;
     try {
-      inst = panelCore.createPanelInstance({ mode: "embedded", mount: el });
+      inst = panelCore.createPanelInstance({
+        mode: "embedded",
+        mount: el,
+        t: hostTr || void 0,
+        lang: hostLangNow
+      });
     } catch (e) {
       console.error("[dsh-owui-chat2api] embedded panel failed to mount", e);
     }
+    var offLocale = null;
+    if (hostCtx) {
+      try {
+        offLocale = hostCtx.on("locale/change", function() {
+          if (inst) {
+            try {
+              inst.rerender();
+            } catch (e) {
+            }
+          }
+        });
+      } catch (e) {
+        offLocale = null;
+      }
+    }
     return function() {
+      if (offLocale) {
+        try {
+          offLocale();
+        } catch (e) {
+        }
+      }
       if (inst) {
         try {
           inst.destroy();
@@ -2261,8 +2176,25 @@ function OwuiTitleChip(props) {
   return React.createElement(React.Fragment, null, OwuiGlyph({ size: 16 }), title);
 }
 module.exports = {
-  inject: ["slots", "sidebarRightTabs"],
+  inject: ["slots", "sidebarRightTabs", "locale"],
   apply: function(ctx) {
+    hostCtx = ctx;
+    ctx.effect(function() {
+      try {
+        return ctx.locale.register(LOCALE_NS, {
+          en: panelCore.FALLBACK.en,
+          zh: panelCore.FALLBACK.zh
+        });
+      } catch (e) {
+        console.warn("[dsh-owui-chat2api] locale dictionary rejected:", e);
+        return void 0;
+      }
+    }, "owui: locale dictionary");
+    try {
+      hostTr = ctx.locale.bind(LOCALE_NS);
+    } catch (e) {
+      hostTr = null;
+    }
     ctx.effect(function() {
       return ctx.sidebarRightTabs.register({
         id: OWUI_TYPE_ID,

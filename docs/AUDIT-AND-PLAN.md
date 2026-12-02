@@ -78,11 +78,11 @@
 | `locale/*.json` 带 `meta.title` / `meta.description` | ○ **缺** | 仓库无 `locale/` 目录；插件页标题/描述回落到 `package.json` |
 | `icon`（36×36 SVG，≤256 KiB） | ○ **缺** | 无 `icon.svg`，无 `exports["./icon"]`，无顶层 `icon` 字段 |
 | `docs/DETAIL.md` + `preview.svg`（可选） | ○ 缺 | 无 `docs/`（本文件是第一个） |
-| 页面用 slot 里的 React 组件 | ○ | `lib/client-entry.cjs` 只是把 vanilla 引擎挂进 React 容器；真正的 DOM 由 `panel.js` 手写 |
-| 不写组件外 DOM / 不 append 到 body | ○ | `panel.js:238,240` `document.body.appendChild`；`client-entry.cjs` 往 `document.head` 插 `<link>` |
-| 不读别的插件的 DOM | ○ | `panel.js:254-264` `querySelector('[class*="scrollBody"]')`（实测当前页面**找不到**该类，回落到 body） |
-| 只用主题 token | ◐ | `panel.css` 137 处 token / 67 处字面色；且 6 个 token 名在当前主题里**不存在**：`--dsw-alias-background-primary`(:452,:518)、`--dsw-alias-border-l3`(:60)、`--dsw-static-blue-400`(:43,:245)、`--dsw-static-blue-500`(:44)、`--dsw-static-blue-600`(:246) |
-| 文案走 `ctx.locale` | ○ | 语言取自 `localStorage['dsh-owui-lang']` + `navigator.language` |
+| 页面用 slot 里的 React 组件 | ◐ | `lib/client-entry.cjs` 把 vanilla 引擎挂进 React 容器（`OwuiPanelBody`）；真正的 DOM 仍由 `panel.js` 手写，但已只在宿主给的容器里 |
+| 不写组件外 DOM / 不 append 到 body | ✔ | 2026-12-03 起 overlay 整套删除：`panel.js` 不再建悬浮球/面板、不碰 `document.body`；`lib/index.js` 的 `tapIndex` 只注入 `panel.css` 与 `panel-i18n.js`。唯一例外是 `client-entry.cjs` 往 `document.head` 补 `<link>`（样式注入，不是内容） |
+| 不读别的插件的 DOM | ✔ | `findShell()`/`querySelector('[class*="scrollBody"]')` 已删除；挂载点是 slot 容器 |
+| 只用主题 token | ✔ | `panel.css` 不再有 `.ow-dark/.ow-light` 作用域；`--ow-amb`/`--ow-info`/开关三色都改由 `--dsw-alias-*` 派生；`test/panel-css.test.js` 强制 token 名存在于 `test/fixtures/theme-tokens.txt` 且禁止裸色值 |
+| 文案走 `ctx.locale` | ✔ | `lib/client-entry.cjs` 注册命名空间并 `bind`，`panel.js` 用宿主 translator，`locale/change` 触发重绘；面板自带 `FALLBACK` 只服务预览 harness（行内切换按钮在宿主下隐藏） |
 | 配置经 `configEditor.edit` 持久化 | ○ | 自建 `<DSH_HOME>/dsh-owui-chat2api-control.json` |
 | 密钥经 `ctx.credentials.modifyRecord` | ○ | 自建 `<DSH_HOME>/dsh-owui-chat2api-token.json` |
 | 不直接改写 profile 配置 | ◐ | 2026-12-02 起 `settings-io.js` 会解析"当前生效的文档"：settings.yaml 不存在时直接改写当前 profile 的 `cordis.patch.yml`（带备份与写后校验），因为 DSH NEXT 不再回读 settings.yaml（见 §5.3） |
@@ -175,11 +175,11 @@ POST http://127.0.0.1:57685/dsh-owui-chat2api/api/config
 | # | 事项 | 落点 | 验收 |
 |---|---|---|---|
 | 6 | 导出 `Config`（`baseUrl/host/port/autoStart/chat2apiDir/retentionDays/currency`），首次启动把老 JSON 迁移进来 | `lib/index.js` + `@deepseek-ai/schemastery` | 插件页出现可编辑表单；`Config.listConfigs` 不再 `absent` |
-| 7 | 配置读写改走 `ctx.fiber.entry` + `configEditor.edit`；`token.json` 改走 `ctx.credentials.modifyRecord` | 新增 `lib/config-store.js` 适配层 | 改端口后 `cordis.patch.yml` 里出现该行 override |
-| 8 | `locale/{en,zh}.json`（含 `meta.title`/`meta.description`）+ `icon.svg`（36×36）+ `docs/DETAIL.md` + `exports["./locale/*.json"]`、`["./icon"]`、顶层 `icon`、`files[]` 补齐 | 新目录 `locale/`、`docs/`、根 `icon.svg` | 插件页显示自定义标题/描述/图标；`npm pack` 含全部文件 |
-| 9 | 面板主题收敛：删掉 6 个不存在的 token 名，67 处字面色改 token；`ow-dark/ow-light` 交给宿主（只用 `--dsw-alias-*`，暗色由变量自动切换） | `lib/panel.css` | 亮/暗切换无手工 class 也正确；`Theme.listTokens` 之外的 token 引用为 0 |
-| 10 | 语言改走 `ctx.locale`（注册字典 + `bind`），`localStorage` 仅作记忆 | `lib/client-entry.cjs` + `lib/panel.js` | 切换 DSH 语言时面板跟随 |
-| 11 | 取消 overlay 的 `document.body` 挂载与 `scrollBody` 嗅探：web 端也用 slot（或 `shell.overlay`），pill 若保留则改为宿主提供的入口 | `lib/index.js:236-273`、`lib/panel.js:210-300` | 页面 DOM 里不再有插件往 body 追加的节点 |
+| 7 | 配置读写改走 `ctx.fiber.entry` + `configEditor.edit`；`token.json` 改走 `ctx.credentials.modifyRecord` | 新增 `lib/config-store.js` 适配层 | 改端口后 `cordis.patch.yml` 里出现该行 override。**（2026-12-03 完成配置一半：`setConfigSeam` 探测 `ctx.get('configEditor')`，有就 `editor.edit` 写 row、无则退回 control.json；`token.json` 仍由 python 登录流程写）** |
+| 8 | `locale/{en,zh}.json`（含 `meta.title`/`meta.description`）+ `icon.svg`（36×36）+ `docs/DETAIL.md` + `exports["./locale/*.json"]`、`["./icon"]`、顶层 `icon`、`files[]` 补齐 | 新目录 `locale/`、`docs/`、根 `icon.svg` | 插件页显示自定义标题/描述/图标；`npm pack` 含全部文件（`docs/DETAIL.md` 为可选项，仍未写） |
+| 9 | 面板主题收敛：删掉 6 个不存在的 token 名，字面色改 token；`ow-dark/ow-light` 交给宿主（只用 `--dsw-alias-*`，暗色由变量自动切换） | `lib/panel.css` | 亮/暗切换无手工 class 也正确；`Theme.listTokens` 之外的 token 引用为 0。**（2026-12-03 完成：删除全部 `.ow-dark/.ow-light` 作用域，修正失效 token 名，`test/panel-css.test.js` 强制 token 名单并禁裸色）** |
+| 10 | 语言改走 `ctx.locale`（注册字典 + `bind`），`localStorage` 仅作记忆 | `lib/client-entry.cjs` + `lib/panel.js` | 切换 DSH 语言时面板跟随。**（2026-12-03 完成：注册 `dsh-owui-chat2api` 命名空间、`bind` 后传入工厂、`locale/change` 重绘；自带 `FALLBACK` 只服务无宿主环境）** |
+| 11 | 取消 overlay 的 `document.body` 挂载与 `scrollBody` 嗅探：web 端也用 slot（或 `shell.overlay`），pill 若保留则改为宿主提供的入口 | `lib/index.js:236-273`、`lib/panel.js:210-300` | 页面 DOM 里不再有插件往 body 追加的节点。**（2026-12-03 完成：overlay 整套删除，`tapIndex` 只注入 CSS 与字典，`test/panel-mount.test.js` 锁定）** |
 
 ### P2 — 功能补齐（建议 2 周）
 
@@ -200,7 +200,7 @@ POST http://127.0.0.1:57685/dsh-owui-chat2api/api/config
 | # | 事项 | 说明 |
 |---|---|---|
 | 21 | IR + 中间件重构，接 `/v1/messages`、`/v1/responses` | 抄 A 的 `ir.py` 事件模型；Codex CLI / Claude Code 需要 |
-| 22 | 密钥与配额（可选） | 若要分发给别人用；否则至少做单 key 限额 |
+| 22 | 密钥与配额（可选） | 若要分发给别人用；否则至少做单 key 限额。**（密钥已做，配额未做）** |
 | 23 | Python 线级测试夹具（假 chunked 上游 + 端口 0 起真服务） | 抄 A 的 `tests/conftest.py:20-136`，覆盖 SSE 分帧/重试/计费 |
 | 24 | 路由与面板测试（`node --test` + happy-dom） | 覆盖 §5.1 的 403、§5.2 的错误帧 |
 | 25 | 删 `chat2api/dashboard.html`，或保留但声明"非 DSH 场景" | 避免第三套 UI |
@@ -261,9 +261,22 @@ syntax`，SDK 报 400，真正的"被拒绝"反而看不见了。修法：
 
 ---
 
+### 计划表状态（2026-12-03 核对，P1 收尾后更新）
+
+25 项里 23 项完成、2 项部分完成、0 项未做（`docs/DETAIL.md` 是 P1-8 的可选项）：
+
+| 状态 | 条目 |
+|---|---|
+| 完成 | P0 全部（1–5）；P1-6、P1-8（`docs/DETAIL.md` 可选，未写）、P1-9（token 收敛 + 删手工暗色）、P1-10（`ctx.locale`）、P1-11（overlay 去 body）；P2 全部（12–20）；P3-21、P3-23、P3-24、P3-25 |
+| 部分 | P1-7（配置已走 `configEditor`，Open WebUI 登录 token 仍由 python 写本地文件）、P3-22（密钥已做，配额未做） |
+| 未做 | 无。`docs/DETAIL.md` 与 P3-22 的配额是仅剩的可选项 |
+
+> 这份表里**没有 P4**：最初立项只到 P3。
+
+---
+
 ## 七、建议的下一步
 
-1. 先做 **P0-1/2**（同源校验 + `chat2apiDir` 收紧）——这是唯一"现在就可能被人利用"的问题。
-2. 再做 **P2-12/13/17**（趋势图、明细表、诚实三态）——三项加起来约 2 天，面板观感提升最大，且**不需要改后端**。
-3. **P1-6/7/8**（Config + locale + icon）——决定这个插件在插件市场/插件页里是否"像个官方插件"。
-4. 最后再考虑 **P3-21**（多协议）——这是 A 真正的护城河，但也是最大的一笔投入。
+1. **P3-22 配额**（单 key 限额）——只有在准备分发给别人时才值得做。
+2. **`docs/DETAIL.md`**（可选）——插件详情页的可读说明。
+3. 多协议（P3-21）已完成；真正的大投入只剩配额与更多客户端兼容性验证。

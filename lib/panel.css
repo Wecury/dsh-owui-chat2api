@@ -49,13 +49,13 @@
   --ow-shadow-lg: 0 24px 64px -12px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .35);
   --ow-shadow-md: 0 14px 34px -12px rgba(0, 0, 0, .45);
   --ow-shadow-sm: 0 2px 8px -2px rgba(0, 0, 0, .28);
-  --ow-amb: transparent; /* per-theme ambient glow (set below) */
+  --ow-amb: radial-gradient(130% 80% at 90% -15%, color-mix(in srgb, var(--dsw-alias-brand-primary, #888) 9%, transparent), transparent 58%);
   --ow-acc: var(--dsw-alias-brand-primary, #888);
 }
 
-/* ---- ambient glow scopes ---- */
-.ow-panel.ow-dark { --ow-amb: radial-gradient(130% 80% at 90% -15%, color-mix(in srgb, var(--dsw-static-blue-400, #60a5fa) 12%, transparent), transparent 58%); }
-.ow-panel.ow-light { --ow-amb: radial-gradient(130% 80% at 90% -15%, color-mix(in srgb, var(--dsw-static-blue-500, #3b82f6) 6%, transparent), transparent 58%); }
+/* No theme scopes here: every colour below comes from a --dsw-alias-* / --dsw-static-*
+   token, and the host swaps those when the theme changes. A plugin-owned .ow-dark /
+   .ow-light class used to duplicate that switch, which is exactly what P1-9 removes. */
 
 /* ---- overlay trigger pill ---- */
 .ow-pill {
@@ -348,13 +348,11 @@
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 28%, transparent);
 }
 .ow-panel .ow-note-err .ow-note-ic { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 18%, transparent); color: var(--dsw-alias-state-error-primary); box-shadow: 0 0 10px color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, transparent); }
-/* Info: DSH's brand token is near-monochrome, so use the real blue static pair. */
-.ow-panel .ow-note-info { color: var(--ow-info, #60a5fa);
-  background: color-mix(in srgb, var(--ow-info, #60a5fa) 9%, transparent);
-  border-color: color-mix(in srgb, var(--ow-info, #60a5fa) 26%, transparent); }
-.ow-panel .ow-note-info .ow-note-ic { background: color-mix(in srgb, var(--ow-info, #60a5fa) 18%, transparent); color: var(--ow-info, #60a5fa); box-shadow: 0 0 10px color-mix(in srgb, var(--ow-info, #60a5fa) 35%, transparent); }
-.ow-panel.ow-dark .ow-note-info { --ow-info: var(--dsw-static-blue-400, #60a5fa); }
-.ow-panel.ow-light .ow-note-info { --ow-info: var(--dsw-static-blue-600, #2563eb); }
+/* Info: the link token is the theme-aware blue (the brand token is near-monochrome). */
+.ow-panel .ow-note-info { --ow-info: var(--dsw-alias-link, #3b82f6); color: var(--ow-info);
+  background: color-mix(in srgb, var(--ow-info) 9%, transparent);
+  border-color: color-mix(in srgb, var(--ow-info) 26%, transparent); }
+.ow-panel .ow-note-info .ow-note-ic { background: color-mix(in srgb, var(--ow-info) 18%, transparent); color: var(--ow-info); box-shadow: 0 0 10px color-mix(in srgb, var(--ow-info) 35%, transparent); }
 
 /* ---- buttons (one shape; ghost/danger differ only by colour) ---- */
 .ow-panel .ow-btn {
@@ -444,7 +442,7 @@
 }
 .ow-panel .ow-req-tag:empty { display: none; }
 .ow-panel .ow-guide-n { min-width: 18px; justify-content: center; padding: 0 var(--ow-s2); }
-.ow-panel .ow-locked-tag { font-weight: 500; color: var(--dsw-alias-text-2, #9aa0a6); }
+.ow-panel .ow-locked-tag { font-weight: 500; color: var(--dsw-alias-label-secondary, #9aa0a6); }
 
 /* ---- fold: the one collapsible block ----
  * Price table, request list, process log and endpoint reference all use this.
@@ -483,7 +481,7 @@
   margin-top: var(--ow-s3); padding: var(--ow-s4);
   border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, rgba(128, 128, 128, .3)) 55%, transparent);
   border-radius: var(--ow-r-sm);
-  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-background-primary, #000));
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, .28)) 88%, var(--dsw-alias-bg-base, #000));
 }
 /* Inline variant: reference material as a pill, still with the same chevron. */
 .ow-panel .ow-fold-pill { margin: var(--ow-s1) 0 var(--ow-s4); }
@@ -535,19 +533,18 @@
 .ow-panel .ow-switch-row input { display: none; }
 .ow-panel .ow-switch {
   position: relative; width: 36px; height: 20px; flex: 0 0 auto; border-radius: var(--ow-r-pill);
-  background: var(--ow-swoff, #3E3E3F); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35);
+  background: var(--dsw-alias-bg-layer-3, rgba(128, 128, 128, .28));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25);
   transition: background .18s ease;
 }
 .ow-panel .ow-switch::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--ow-swk, #0F1115);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+  background: var(--dsw-alias-switch-thumb, #fff);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
   transition: transform .18s cubic-bezier(.4, 1.4, .6, 1), background .18s ease;
 }
-.ow-panel .ow-switch-row input:checked + .ow-switch { background: var(--ow-swon, #F9FAFB); }
+.ow-panel .ow-switch-row input:checked + .ow-switch { background: var(--dsw-alias-brand-primary, #888); }
 .ow-panel .ow-switch-row input:checked + .ow-switch::after { transform: translateX(16px); }
-.ow-panel.ow-dark .ow-switch { --ow-swoff: #3E3E3F; --ow-swon: #F9FAFB; --ow-swk: #0F1115; }
-.ow-panel.ow-light .ow-switch { --ow-swoff: #E5E7EB; --ow-swon: #0F1115; --ow-swk: #FFFFFF; }
 .ow-panel .ow-scan-row { margin: var(--ow-s5) 0 0; }
 .ow-panel .ow-scan-row .ow-flex { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ow-s3); }
 .ow-panel .ow-scan-row .ow-btn { width: 100%; }
@@ -617,12 +614,9 @@
 }
 .ow-panel .ow-stat .v {
   font-size: 17px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+  /* Mix toward the theme's own label colour: in dark themes that lightens the accent,
+     in light themes it darkens it, so one rule clears contrast on both. */
   color: color-mix(in srgb, var(--ow-sc, var(--dsw-alias-label-primary)) 72%, var(--dsw-alias-label-primary));
-}
-/* On light backgrounds the 72% mix leaves the ambers (cost) at ~2.8:1; push the
- * blend further toward the dark label so every stat value clears 3:1. */
-.ow-panel.ow-light .ow-stat .v {
-  color: color-mix(in srgb, var(--ow-sc, var(--dsw-alias-label-primary)) 58%, var(--dsw-alias-label-primary));
 }
 .ow-panel .ow-stat .l {
   font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
