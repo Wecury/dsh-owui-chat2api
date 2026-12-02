@@ -118,16 +118,24 @@ DSH 0.2 起插件由 **plugin manager** 安装：它把仓库**链接**进 profi
 
 ## settings.yaml 与新版 DSH（重要）
 
-`lib/settings-patch.js` 写的是 `<DSH_HOME>/settings.yaml`，但 **DSH 0.2 起不再
-直接读这个文件**：启动时它把该文件按 section **深合并**进当前 profile 的
-`profiles/<name>/cordis.patch.yml`，然后把文件改名成 `settings.yaml.imported`。
-由此：
+`lib/settings-patch.js` 写的是"当前生效的那份配置文档"，由 `lib/settings-io.js:settingsPath()`
+解析，顺序是：
 
-- 文件通常**不存在**（已经导入过了），这不是错误：`effort-scan.js` 把 ENOENT 当
-  "空文档"从零开始（`ensureProvider` 会把整条链建出来），并且不写备份（没东西可
-  备份）；其它读错误仍然中止扫描。
-- 面板上"重启 DSH 生效"是字面意思：扫描只是写了 settings.yaml，真正的合并发生
-  在下一次启动。
+1. `<DSH_HOME>/settings.yaml` 存在就用它（经典布局）；
+2. 否则用当前 profile 的 `profiles/<name>/cordis.patch.yml`（DSH NEXT 的真实配置）；
+3. 都不存在时退回 `<DSH_HOME>/settings.yaml`，交给 DSH 启动时的导入逻辑。
+
+之所以要解析：**DSH 0.2 起不再直接读 settings.yaml**——启动时它把该文件按 section
+**深合并**进当前 profile 的 `cordis.patch.yml`，然后把文件改名成
+`settings.yaml.imported`。由此：
+
+- 文件通常**不存在**（已经导入过了），这不是错误。旧实现直接读 settings.yaml，于是
+  在 DSH NEXT 上永远报 `no provider in settings points at ...`、把已声明的模型显示成
+  "未声明"——读错了文件。现在会读 profile patch，模型声明与 settingsPath 都正确。
+- 写入同样落在 profile patch 上，**不再需要重启 DSH 让迁移逻辑合并**；备份与写后
+  自验证照旧（备份名取被改文件的名字，例如 `cordis.patch.yml.bak-models-*`，最多留 4 份）。
+- 解析只接受当前 `DSH_HOME` 之下的 profile 目录：测试把 DSH_HOME 指到临时目录时，
+  绝不会误读/误写真机上的 profile。
 - 深合并对**普通对象递归、对数组整体替换**——所以 `models:` 列表是整体替换而不是
   合并，这正是"同步会移除后端已不提供的模型"能生效的原因。
 - 反过来，`m365` 等其它 provider 不受影响：我们的文件里没有它们的 section，合并

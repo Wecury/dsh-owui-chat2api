@@ -687,6 +687,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if self.close_connection:
+            # Say it out loud: a client that keeps the socket open after a refused
+            # write would otherwise read the unread body as the next request line.
+            self.send_header("Connection", "close")
         self._send_cors()
         self.end_headers()
         self.wfile.write(body)
@@ -744,7 +748,9 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         if length > MAX_BODY_BYTES:
             # Refuse before reading: reading 8 MiB+ just to discard it wastes the
-            # connection and can stall the handler behind a slow client.
+            # connection and can stall the handler behind a slow client. The socket
+            # is left holding the body, so the connection cannot be reused either.
+            self.close_connection = True
             raise _BodyError(413, f"Request body is {length} bytes, over the "
                                   f"{MAX_BODY_BYTES}-byte limit")
         try:
@@ -758,6 +764,38 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(parsed, dict):
             raise _BodyError(400, "Request body must be a JSON object")
         return parsed
+
+    def _discard_body(self) -> bool:
+        """Read the body of a request we are refusing. False means: close instead.
+
+        A refusal written before the body is read leaves those bytes in the socket.
+        The next request on the same keep-alive connection then starts parsing in
+        the middle of the JSON and the server answers `400 Bad request syntax`,
+        which reads like a broken client instead of the refusal it really was - and
+        an SDK reports the 400, so the real reason disappears.
+
+        Bodies up to the normal limit are read and dropped; anything bigger is not
+        worth the time, and the caller must close the connection instead.
+        """
+        raw_length = self.headers.get("Content-Length")
+        try:
+            length = int(raw_length or 0)
+        except (TypeError, ValueError):
+            return False
+        if length <= 0:
+            return True
+        if length > MAX_BODY_BYTES:
+            return False
+        left = length
+        try:
+            while left > 0:
+                chunk = self.rfile.read(min(left, 64 * 1024))
+                if not chunk:
+                    return False
+                left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return False
+        return True
 
     def do_OPTIONS(self):
         # A preflight is only granted to our own origins. Answering `*` here would
@@ -790,6 +828,16 @@ class Handler(BaseHTTPRequestHandler):
         )
         if ok:
             return True
+        # One line of evidence: a refusal that cannot be told apart from a network
+        # fault sends the next debugging session to the wrong place. Header values
+        # are named, never echoed - Authorization must not reach a log.
+        self.log_message("refused %s %s: %s (origin=%r referer=%r fetch=%r)",
+                         method, self.path, reason,
+                         self.headers.get("Origin"),
+                         self.headers.get("Referer"),
+                         self.headers.get("Sec-Fetch-Site"))
+        if not self._discard_body():
+            self.close_connection = True
         self._error(code, "Request refused", reason)
         return False
 

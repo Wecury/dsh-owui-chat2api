@@ -6,6 +6,7 @@ functions being right says nothing about whether do_GET/do_POST call them.
 """
 
 import os
+import socket
 import sys
 import tempfile
 import unittest
@@ -143,6 +144,17 @@ class WriteMarkerTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(code, 200)
 
+    def test_fetch_metadata_alone_is_not_browser_provenance(self):
+        # An application that embeds a browser engine - the DSH host does - sends
+        # Sec-Fetch-* without being a page, and without an Origin. Requiring the
+        # marker of it locked the host out of its own proxy.
+        ok, code, _ = G.check_request("POST", "/v1/chat/completions",
+                                      {"Sec-Fetch-Site": "same-origin",
+                                       "Sec-Fetch-Mode": "cors"},
+                                      own_hosts=OWN)
+        self.assertTrue(ok)
+        self.assertEqual(code, 200)
+
     def test_origin_is_checked_before_the_key(self):
         # Answering "wrong key" to a request that should never have arrived would tell
         # a hostile page that a key exists.
@@ -246,6 +258,38 @@ class LiveGateTests(unittest.TestCase):
                                         b'"messages":[{"role":"user","content":"hi"}]}')
         self.assertNotEqual(status, 403)
         self.assertEqual(len(self.proxy.calls), 1)
+
+    def test_a_refused_write_leaves_the_connection_usable(self):
+        # The refusal used to be written before the request body was read, so the
+        # body stayed in the socket and the next request on the same keep-alive
+        # connection began in the middle of the JSON. The server then answered
+        # `400 Bad request syntax`, which looks like a broken client and hides the
+        # real refusal. Send the refused write and a valid read back to back.
+        body = b'{"model":"m","messages":[{"role":"user","content":"hi"}]}'
+        origin = f"http://127.0.0.1:{self.port}"
+        first = (f"POST /v1/chat/completions HTTP/1.1\r\n"
+                 f"Host: 127.0.0.1:{self.port}\r\n"
+                 f"Origin: {origin}\r\nX-Requested-With: \r\n"
+                 f"Content-Type: application/json\r\n"
+                 f"Content-Length: {len(body)}\r\n\r\n").encode() + body
+        second = (f"GET /health HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\n"
+                  f"Connection: close\r\n\r\n").encode()
+        sock = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        try:
+            sock.sendall(first + second)
+            chunks = []
+            while True:
+                data = sock.recv(65536)
+                if not data:
+                    break
+                chunks.append(data)
+        finally:
+            sock.close()
+        raw = b"".join(chunks)
+        self.assertIn(b"HTTP/1.1 403", raw)
+        self.assertIn(b"HTTP/1.1 200", raw)
+        self.assertNotIn(b"400 Bad request syntax", raw)
+        self.assertEqual(self.proxy.calls, [])
 
     def test_a_same_origin_page_is_still_served(self):
         status, headers, _ = raw_request(

@@ -156,12 +156,18 @@ def check_auth(headers, api_key: str) -> tuple[bool, str]:
 def from_a_browser(headers) -> bool:
     """True when the request carries browser provenance.
 
-    A browser adds at least one of Origin, Referer or Sec-Fetch-* to a request it
-    initiates; a script, a CLI or a server-side HTTP client adds none unless the
-    caller asked for it. This is the same evidence `check_origin` reads, reused so
-    the two rules cannot drift.
+    Only Origin and Referer count. Sec-Fetch-* is not evidence of a page: an
+    application that embeds Chromium (or calls through a browser engine's network
+    stack) gets those headers without being a page at all, and the DSH host - the
+    documented caller this proxy exists for - does exactly that. Its requests carry
+    Sec-Fetch-* but no Origin, and requiring the marker on that basis locked the
+    host out of its own proxy.
+
+    Nothing is lost: a page cannot send a cross-site POST without Origin, so every
+    drive-by write the marker defends against still presents Origin or Referer and
+    still has to carry the marker.
     """
-    for name in ("Origin", "Referer", "Sec-Fetch-Site", "Sec-Fetch-Mode"):
+    for name in ("Origin", "Referer"):
         if _first(headers.get(name)).strip():
             return True
     return False

@@ -85,7 +85,7 @@
 | 文案走 `ctx.locale` | ○ | 语言取自 `localStorage['dsh-owui-lang']` + `navigator.language` |
 | 配置经 `configEditor.edit` 持久化 | ○ | 自建 `<DSH_HOME>/dsh-owui-chat2api-control.json` |
 | 密钥经 `ctx.credentials.modifyRecord` | ○ | 自建 `<DSH_HOME>/dsh-owui-chat2api-token.json` |
-| 不直接改写 profile 配置 | ◐ | 没改 `cordis.patch.yml`，但改写 `~/.dsh/settings.yaml`（见 §5.3） |
+| 不直接改写 profile 配置 | ◐ | 2026-12-02 起 `settings-io.js` 会解析"当前生效的文档"：settings.yaml 不存在时直接改写当前 profile 的 `cordis.patch.yml`（带备份与写后校验），因为 DSH NEXT 不再回读 settings.yaml（见 §5.3） |
 
 ---
 
@@ -134,13 +134,14 @@ POST http://127.0.0.1:57685/dsh-owui-chat2api/api/config
 
 `chat2api/chat2api.py:793-798` 在读到上游第一行之前就发出 200 + `text/event-stream` 头；`:828-864` 的 `finally` 在没见到 `[DONE]` 时**补一个 `finish_reason: "stop"` 的假收尾**。结果是：上游超时/断连时，客户端看到的是"正常说完"，用量行也记成 `status=200`（只有 `error: "no-usage-in-stream"` 这一条弱信号）。A 的做法相反：首字节前不承诺任何东西，可以退化成 JSON 错误（`engine.py:196-199`）。
 
-### 5.3 P1：模型同步依赖一条"已废弃"的导入通道
+### 5.3 P1：模型同步曾依赖一条"已废弃"的导入通道（2026-12-02 已修）
 
-`lib/effort-scan.js:117` 把结果写进 `~/.dsh/settings.yaml`，靠的是 DSH 启动时的 `dsh-settings` 迁移逻辑（`@deepseek-ai/dsh-settings` `lib/index.js:343-368` `importLegacyDocument()`：把 `settings.yaml` **改名**成 `settings.yaml.imported` 再逐段 `update()`）。
+原实现：`lib/effort-scan.js:117` 把结果写进 `~/.dsh/settings.yaml`，靠的是 DSH 启动时的 `dsh-settings` 迁移逻辑（`@deepseek-ai/dsh-settings` `lib/index.js:343-368` `importLegacyDocument()`：把 `settings.yaml` **改名**成 `settings.yaml.imported` 再逐段 `update()`）。
 
 - 现状证据：`~/.dsh/` 下有 `settings.yaml.imported`（1767 B，10-28）和 5 个 `settings.yaml.bak-reasoning-*`，**没有** `settings.yaml`。
-- 风险：这段代码的注释自己写着「removed `settings.yaml` sections」，属于兼容层；一旦 DSH 删掉它，模型同步会静默失效（写入成功但永不生效）。
-- 正解：`ctx.get('configEditor').edit(entry, current => ...)` 改 `llm-pi-ai` 的 provider 行（`configuration.md` 明确要求），或由本插件暴露自己的 `Config` 让用户改。
+- 实际后果（2026-12-02 用户报告）：面板读不到 provider，报 `no provider in settings points at http://127.0.0.1:8000/v1`，已声明模型全部显示"未声明"；模型同步写进 settings.yaml 后也没有任何东西回读。
+- 已实施的修法：`lib/settings-io.js:settingsPath()` 解析当前生效文档——settings.yaml 存在则用它，否则用当前 profile 的 `profiles/<name>/cordis.patch.yml`，两者都没有才退回 settings.yaml。读写都走这份文档，备份与写后校验照旧（备份按被改文件名，最多 4 份）；只接受 `DSH_HOME` 之下的 profile，测试不会误写真机配置。
+- 仍未做：`ctx.get('configEditor').edit(entry, current => ...)` 的官方通道（`configuration.md` 要求），以及让用户能在 DSH 设置页直接改。
 
 ### 5.4 P2：`daily` 与 `recent` 已经在后端算好，前端一个都没用
 
@@ -221,6 +222,22 @@ DEVELOPMENT.md 的「代理自己的入站门禁」一节。**配额仍未做**�
 而 README 承诺可用的 `curl`/脚本/插件本来就没有这些头，浏览器专属头对它们没有额外防护。
 回归测试见 `test/python/test_guard.py`（浏览器来源拒绝/放行、Referer 单独出现、
 非浏览器无需标记）与 `test/python/test_proxy_http.py`（真实 HTTP 下的普通客户端 POST）。
+
+**P3 回归二（2026-12-02 晚）**：上面那次修复还不够——DSH NEXT 的宿主进程内嵌浏览器引擎，
+请求带 `Sec-Fetch-Site`/`Sec-Fetch-Mode` 但**没有** `Origin`/`Referer`，旧判据仍把它
+当成"浏览器写请求"，于是继续 403。连锁后果更糟：403 是在读 body **之前**写出的，body
+留在 socket 里，下一个 keep-alive 请求从 JSON 中间开始解析，服务器回 `400 Bad request
+syntax`，SDK 报 400，真正的"被拒绝"反而看不见了。修法：
+
+- `from_a_browser()` 只看 `Origin`/`Referer`。页面发起的跨站写请求必带 `Origin`，
+  所以标记要防的旁路表单仍然被拦；`Sec-Fetch-*` 不再作为"这是页面"的证据。
+- `_discard_body()`：拒绝写请求时先按 `Content-Length` 有界读掉 body，读不了（超限/
+  断连）就 `close_connection` 并在响应里写 `Connection: close`；413 同样主动关连接。
+- 拒绝时记一行 `refused <method> <path>: <reason> (origin=… referer=… fetch=…)`，
+  不再需要从"密钥无效"这种上层误报里反推。
+- 回归：`test_guard.py` 的 `test_fetch_metadata_alone_is_not_browser_provenance` 与
+  `test_a_refused_write_leaves_the_connection_usable`（同一 socket 上 403 后紧跟 200，
+  且不出现 `400 Bad request syntax`）。
 
 **P3 补丁（2026-12-02）**：
 
