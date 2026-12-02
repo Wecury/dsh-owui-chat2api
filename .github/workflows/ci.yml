@@ -19,11 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Node tests (host half + wire-level route tests)
+      - name: Install dev dependencies (tests import the host's peer)
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
+      - run: npm ci
+
+      - name: Node tests (host half + wire-level route tests)
+        run: npm test
 
       - name: Python tests (proxy behaviour over a real socket)
         uses: actions/setup-python@v5
@@ -54,7 +57,10 @@ jobs:
           npm pack > /dev/null
           mkdir -p /tmp/packcheck && cd /tmp/packcheck
           npm init -y > /dev/null
-          npm install "$GITHUB_WORKSPACE"/dsh-owui-chat2api-*.tgz > /dev/null
+          # The plugin imports @deepseek-ai/schemastery, a peer the DSH host
+          # provides. A bare npm install does not pull peers into a fresh
+          # project, so name it the way the host would.
+          npm install "$GITHUB_WORKSPACE"/dsh-owui-chat2api-*.tgz "@deepseek-ai/schemastery@^3.18.1" > /dev/null
           node -e '
             import("dsh-owui-chat2api").then((mod) => {
               if (typeof mod.apply !== "function") throw new Error("no apply export");
