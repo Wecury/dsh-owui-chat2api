@@ -89,10 +89,10 @@ DSH Desktop 自带插件管理器：打开右侧栏的**插件**页面（或右�
 “+”按钮），把这个 URL 粘进去：
 
 ```text
-https://github.com/Wecury/dsh-owui-chat2api#v0.10.3
+https://github.com/Wecury/dsh-owui-chat2api#v0.11.0
 ```
 
-确认后 DSH 会拉取插件、写进你的 profile 并提示启用。`#v0.10.3` 锁定
+确认后 DSH 会拉取插件、写进你的 profile 并提示启用。`#v0.11.0` 锁定
 Release tag——去掉就跟踪 `main`，也可以换成你想要的版本。它和方式 B 走的是同一套
 `dsh plugin add`，只是不用开终端；本机仍需有 `git`。
 
@@ -106,12 +106,12 @@ Release tag——去掉就跟踪 `main`，也可以换成你想要的版本。�
 profile：DSH Desktop 用 `desktop`，原版 web 界面用 `web`：
 
 ```powershell
-dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.10.3
-dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
+dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.11.0
+dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.11.0
 ```
 
-- `#v0.10.3` 锁定 Release tag，换成你想要的版本（不写则跟踪 `main` 分支）。
-  `https://github.com/...#v0.10.3` 这种写法在这里同样可用。
+- `#v0.11.0` 锁定 Release tag，换成你想要的版本（不写则跟踪 `main` 分支）。
+  `https://github.com/...#v0.11.0` 这种写法在这里同样可用。
 - 需要本机有 `git`（pnpm 走 git 拉取）；网络需要代理时先设
   `http_proxy` / `https_proxy` 再执行。
 - Windows 下报 `[ERR_PNPM_EPERM] ... rename ..._tmp_...`？之前手动装过
@@ -133,8 +133,8 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
    （Windows 10+ 自带 `tar` 命令）：
 
    ```powershell
-   tar -xzf dsh-owui-chat2api-0.10.3.tgz
-   Move-Item package "$env:USERPROFILE\.dsh\plugins\dsh-owui-chat2api-0.10.3"
+   tar -xzf dsh-owui-chat2api-0.11.0.tgz
+   Move-Item package "$env:USERPROFILE\.dsh\plugins\dsh-owui-chat2api-0.11.0"
    ```
 
    在旧的手动安装上升级？若
@@ -147,7 +147,7 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
    原版 web 界面用 `web`）：
 
    ```powershell
-   dsh plugin --profile desktop add link:%USERPROFILE%\.dsh\plugins\dsh-owui-chat2api-0.10.3
+   dsh plugin --profile desktop add link:%USERPROFILE%\.dsh\plugins\dsh-owui-chat2api-0.11.0
    ```
 
    版本号、文件夹名换成你实际下载的版本即可。手改 profile 的 `package.json`
@@ -162,10 +162,10 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
 请帮我安装 DSH 插件 dsh-owui-chat2api（GitHub 仓库 Wecury/dsh-owui-chat2api）。
 
 步骤：
-1. 执行：dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.10.3
+1. 执行：dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.11.0
    （用原版 web 界面就把 --profile desktop 换成 --profile web。需要本机有 git。
     也可以在 DSH 的插件页面直接用 URL 安装：
-    https://github.com/Wecury/dsh-owui-chat2api#v0.10.3
+    https://github.com/Wecury/dsh-owui-chat2api#v0.11.0
     如果都不行，改用手动方式：从仓库 Releases 的 Assets 下载
     dsh-owui-chat2api-<版本>.tgz，解压得到 package/ 文件夹，移动并改名为
     %USERPROFILE%\.dsh\plugins\dsh-owui-chat2api-<版本>；然后在
@@ -226,7 +226,7 @@ WebUI 认证）。Anthropic 那条路和真实 API 一样要求 `max_tokens`：�
 | 登录失败 / 提示重新登录 | 面板里点 **Login**，在弹窗里登一次即可 |
 | 模型不在 DSH 模型列表里 | 配置区点 **Sync models & reasoning levels**，然后重启 DSH |
 | 地址还是 `your-open-webui.example.com` | 那是占位符，改成本机实际地址再 Start |
-| 点了**停止**但 python 还在跑（端口还有响应） | v0.10.3 已修：停止现在会验证进程真的死了，并顺手清掉上次 DSH 运行遗留的 python；清不掉时面板不会谎报"已停止"。若状态显示 **残留进程**，按一次 **Stop** 即可清掉旧会话留下的那个 |
+| 点了**停止**但 python 还在跑（端口还有响应） | v0.11.0 已修：停止现在会验证进程真的死了，并顺手清掉上次 DSH 运行遗留的 python；清不掉时面板不会谎报"已停止"。若状态显示 **残留进程**，按一次 **Stop** 即可清掉旧会话留下的那个 |
 | 安装时报 `[ERR_PNPM_EPERM] ... rename ..._tmp_...` | 旧的手动安装留下的 junction 挡路——`cmd /c rmdir "%USERPROFILE%\.dsh\profiles\<desktop|web>\node_modules\dsh-owui-chat2api"`（只删链接），然后重新执行安装命令 |
 
 ## 推理等级 🧠

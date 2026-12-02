@@ -34,6 +34,7 @@ const EXPECTED = [
   'cordis.patch.yml',
   'icon.svg',
   'lib/client-entry.cjs',
+  'lib/config-store.js',
   'lib/config.js',
   'lib/deps-install.js',
   'lib/diagnostics.js',

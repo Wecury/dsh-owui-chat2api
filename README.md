@@ -105,11 +105,11 @@ DSH Desktop has a plugin manager built in: open the **Plugins** page in the
 right sidebar (or the **Add plugin** control, the **+**) and paste this URL:
 
 ```text
-https://github.com/Wecury/dsh-owui-chat2api#v0.10.3
+https://github.com/Wecury/dsh-owui-chat2api#v0.11.0
 ```
 
 Confirm, and DSH fetches the plugin, registers it in your profile and offers to
-enable it. The `#v0.10.3` fragment pins the release tag — drop it to follow
+enable it. The `#v0.11.0` fragment pins the release tag — drop it to follow
 `main`, or swap in the version you want. This is the same `dsh plugin add`
 machinery as Option B, just without a terminal; `git` must be on PATH.
 
@@ -124,12 +124,12 @@ registers it in your profile (dependencies + bundles). Pick the profile that
 matches your setup — `desktop` for DSH Desktop, `web` for the stock web UI:
 
 ```powershell
-dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.10.3
-dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
+dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.11.0
+dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.11.0
 ```
 
-- `#v0.10.3` pins the release tag — use the version you want (omit it to
-  follow `main`). The `https://github.com/...#v0.10.3` form works here too.
+- `#v0.11.0` pins the release tag — use the version you want (omit it to
+  follow `main`). The `https://github.com/...#v0.11.0` form works here too.
 - Requires `git` on PATH (pnpm clones the repo). Behind a proxy? Export
   `http_proxy` / `https_proxy` first.
 - Hit `[ERR_PNPM_EPERM] ... rename ..._tmp_...` on Windows? A junction left by
@@ -154,8 +154,8 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
    directory — move and rename it (`tar` ships with Windows 10+):
 
    ```powershell
-   tar -xzf dsh-owui-chat2api-0.10.3.tgz
-   Move-Item package "$env:USERPROFILE\.dsh\plugins\dsh-owui-chat2api-0.10.3"
+   tar -xzf dsh-owui-chat2api-0.11.0.tgz
+   Move-Item package "$env:USERPROFILE\.dsh\plugins\dsh-owui-chat2api-0.11.0"
    ```
 
    Upgrading over a previous manual install? If
@@ -169,7 +169,7 @@ dsh plugin --profile web add github:Wecury/dsh-owui-chat2api#v0.10.3
    have to hand-edit it (`desktop` for DSH Desktop, `web` for the stock web UI):
 
    ```powershell
-   dsh plugin --profile desktop add link:%USERPROFILE%\.dsh\plugins\dsh-owui-chat2api-0.10.3
+   dsh plugin --profile desktop add link:%USERPROFILE%\.dsh\plugins\dsh-owui-chat2api-0.11.0
    ```
 
    Match the folder name to the version you downloaded. Hand-editing the profile
@@ -185,10 +185,10 @@ Paste this to your DSH assistant and it will do the rest:
 请帮我安装 DSH 插件 dsh-owui-chat2api（GitHub 仓库 Wecury/dsh-owui-chat2api）。
 
 步骤：
-1. 执行：dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.10.3
+1. 执行：dsh plugin --profile desktop add github:Wecury/dsh-owui-chat2api#v0.11.0
    （用原版 web 界面就把 --profile desktop 换成 --profile web。需要本机有 git。
     也可以在 DSH 的插件页面直接用 URL 安装：
-    https://github.com/Wecury/dsh-owui-chat2api#v0.10.3
+    https://github.com/Wecury/dsh-owui-chat2api#v0.11.0
     如果都不行，改用手动方式：从仓库 Releases 的 Assets 下载
     dsh-owui-chat2api-<版本>.tgz，解压得到 package/ 文件夹，移动并改名为
     %USERPROFILE%\.dsh\plugins\dsh-owui-chat2api-<版本>；然后在
@@ -254,7 +254,7 @@ own error envelope rather than silently letting the upstream pick a default.
 | Login fails / asks to sign in again | Click **Login** in the panel and sign in once in the window |
 | Models missing from the DSH picker | Click **Sync models & reasoning levels**, then restart DSH |
 | The URL is `your-open-webui.example.com` | That's the placeholder — set your real address, then Start |
-| **Stop** leaves python running (port still answers) | Fixed in v0.10.3: Stop now verifies the kill, reaps a leftover from a previous DSH run, and refuses to report "Stopped" while python is alive. If the panel shows **Leftover process**, press **Stop** once — it clears the process the old session left behind |
+| **Stop** leaves python running (port still answers) | Fixed in v0.11.0: Stop now verifies the kill, reaps a leftover from a previous DSH run, and refuses to report "Stopped" while python is alive. If the panel shows **Leftover process**, press **Stop** once — it clears the process the old session left behind |
 | `[ERR_PNPM_EPERM] ... rename ..._tmp_...` when installing | An old junction from a previous manual install is in the way — `cmd /c rmdir "%USERPROFILE%\.dsh\profiles\<desktop|web>\node_modules\dsh-owui-chat2api"` (removes the link only), then run the install again |
 
 ## Reasoning effort 🧠
