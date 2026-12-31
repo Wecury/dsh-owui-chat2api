@@ -155,6 +155,7 @@ fn write_runtime_file(path: &FsPath, info: &RuntimeInfo<'_>) -> Result<(), Strin
     let text = serde_json::to_string_pretty(info).map_err(|error| error.to_string())?;
     #[cfg(unix)]
     {
+        use std::io::Write;
         use std::os::unix::fs::OpenOptionsExt;
         let mut file = fs::OpenOptions::new()
             .create(true)
