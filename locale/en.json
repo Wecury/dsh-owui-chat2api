@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Open WebUI chat2api",
-    "description": "Runs the bundled Open WebUI chat2api reverse proxy, keeps its login token fresh, and shows the proxy's status, request usage and per-model cost inside DSH."
+    "title": "Open WebUI Bridge",
+    "description": "A self-contained Rust proxy and control panel for Open WebUI: chat completions, model probing, credentials, pricing and usage history inside DSH."
   }
 }

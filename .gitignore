@@ -16,6 +16,7 @@ token.json
 
 # Build / packaging noise
 node_modules/
+rust/target/
 *.log
 *.tgz
 *.zip

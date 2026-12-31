@@ -1,0 +1,9 @@
+[package]
+name = "owui-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared API data model for the dsh-owui-chat2api plugin"
+
+[dependencies]
+serde.workspace = true

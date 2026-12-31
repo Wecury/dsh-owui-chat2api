@@ -1,7 +1,7 @@
 {
   "name": "dsh-owui-chat2api",
-  "version": "0.11.0",
-  "description": "Open WebUI chat2api controller for DeepSeek Harness: runs the bundled reverse proxy, adjusts its config, and watches per-call usage from a panel inside DSH.",
+  "version": "1.0.0",
+  "description": "Open WebUI bridge for DeepSeek Harness: a self-contained Rust proxy and WASM control panel for chat completions, models, credentials and usage.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -12,30 +12,32 @@
     "./icon": "./icon.svg"
   },
   "scripts": {
-    "build": "node scripts/build-client.mjs",
+    "build": "node scripts/build.mjs",
+    "build:client": "node scripts/build-client.mjs",
+    "build:ui": "node scripts/build.mjs --only ui",
+    "build:server": "node scripts/build.mjs --only server",
     "test": "node --test \"test/*.test.js\"",
     "check-pack": "node scripts/check-pack.mjs"
   },
   "files": [
     "lib",
+    "dist",
     "locale/*.json",
     "icon.svg",
     "client.js",
-    "chat2api",
-    "!chat2api/token.json",
-    "!chat2api/usage.db",
-    "!chat2api/.chrome-profile",
-    "!chat2api/__pycache__",
     "cordis.patch.yml",
     "README.md",
     "README.zh-CN.md",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE"
   ],
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
-    "openwebui",
-    "chat2api"
+    "open-webui",
+    "chat2api",
+    "rust",
+    "wasm"
   ],
   "dsh": {
     "bundle": {

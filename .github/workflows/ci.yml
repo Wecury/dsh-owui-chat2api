@@ -7,10 +7,8 @@ on:
 
 jobs:
   test:
-    # The plugin runs on Windows in practice, and the code it ships does Windows
-    # specific work (process tree kill via taskkill/wmic, UNC and drive-letter path
-    # checks, CRLF-tolerant YAML patching). Ubuntu alone never exercised any of
-    # that, so both are tested.
+    # The plugin ships a native Rust binary for the platform it runs on, and the
+    # host bridge has Windows-specific path/case behaviour. Test both.
     strategy:
       fail-fast: false
       matrix:
@@ -19,27 +17,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install dev dependencies (tests import the host's peer)
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
 
-      - name: Node tests (host half + wire-level route tests)
+      - name: Install the pinned Rust toolchain (rust/rust-toolchain.toml)
+        shell: bash
+        run: rustup show
+
+      - name: Install wasm-bindgen CLI (must match Cargo.lock: 0.2.130)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - name: Install npm dev dependencies
+        run: npm ci
+
+      - name: Build client, WASM panel and Rust server
+        run: npm run build
+
+      - name: Rust tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace --all-targets
+
+      - name: Node tests (host bridge, guard, package)
         run: npm test
 
-      - name: Python tests (proxy behaviour over a real socket)
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r chat2api/requirements.txt
-      - run: python -m py_compile chat2api/chat2api.py chat2api/owui_usage.py
-      - run: python -m unittest discover -s test/python -t . -v
+      - name: Check the exact npm pack file list
+        run: node scripts/check-pack.mjs
 
   package:
     # `npm pack` decides what actually reaches a user, and a missing or stray file
     # is invisible in a green test run: the plugin still installs, it just lacks a
-    # module it imports (or ships a token). Check the file list, not just the tests.
+    # module it imports (or ships a credential).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +56,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Install the pinned Rust toolchain (rust/rust-toolchain.toml)
+        shell: bash
+        run: rustup show
+
+      - name: Install wasm-bindgen CLI (must match Cargo.lock: 0.2.130)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - run: npm ci
+      - run: npm run build
 
       - name: Pack and inspect the published file list
         run: node scripts/check-pack.mjs
@@ -70,3 +91,10 @@ jobs:
               console.log("host half imports:", mod.name);
             });
           '
+
+      - name: The packed tarball contains the built UI and server binary
+        shell: bash
+        run: |
+          test -f dist/ui/owui_ui_bg.wasm
+          test -f dist/ui/index.html
+          test -f dist/bin/linux-x64/owui-server

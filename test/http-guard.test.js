@@ -151,27 +151,3 @@ test('a trailing slash on either side does not cause a false refusal', () => {
   }), web)
   assert.deepEqual(r, { ok: true })
 })
-
-// Wiring test: the guard is only worth anything if EVERY /api/* route goes
-// through it. A new route registered with web.register() directly would silently
-// reopen the hole, so this pins the shape of lib/index.js.
-test('lib/index.js registers every /api/* route through the guarded api() helper', async () => {
-  const { readFileSync } = await import('node:fs')
-  const path = await import('node:path')
-  const { fileURLToPath } = await import('node:url')
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  const src = readFileSync(path.join(root, 'lib', 'index.js'), 'utf8')
-
-  const unguarded = src.match(/web\.register\(\{[^}]*path:\s*ROUTE \+ '\/api\//g) || []
-  assert.deepEqual(unguarded, [], 'these /api/* routes bypass the same-origin guard')
-
-  const guarded = src.match(/\bapi\('\/api\//g) || []
-  assert.ok(guarded.length >= 10, 'expected every /api/* route to use api(), found ' + guarded.length)
-
-  // The asset routes (panel.js/css/i18n) stay on plain web.register(): they are
-  // read-only static files and are loaded by <link>/<script>, which cannot carry
-  // the marker header.
-  const assets = src.match(/web\.register\(\{[^}]*path:\s*ROUTE \+ '\/panel/g) || []
-  assert.equal(assets.length, 3, 'the three panel asset routes must stay on web.register()')
-})
-

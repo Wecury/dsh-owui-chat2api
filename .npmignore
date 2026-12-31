@@ -1,18 +1,22 @@
-# Safety net for npm pack: never ship the browser session, usage data or the
-# live Open WebUI session token (a real JWT if present locally).
-chat2api/.chrome-profile/
-chat2api/usage.db
-chat2api/token.json
-chat2api/__pycache__/
-
-# Dev/editor/environment noise.
-# NOTE: THIRD_PARTY_NOTICES.md deliberately stays in the pack — chat2api.py is
-# MIT (upstream), and the notice must travel with the vendored copy.
+# npm pack already follows package.json "files". This file stays as a safety
+# net so private state, development trees and legacy Python code can never be
+# published even if the allow-list changes later.
+chat2api/
+rust/
 scripts/
-.git/
-.gitignore
-.npmignore
-LICENSE
+test/
+docs/
+preview/
+.github/
+node_modules/
+DEVELOPMENT.md
+.chrome-profile/
+token.json
+usage.db
+.env
+*.py
+*.pyc
+__pycache__/
 *.log
 *.tgz
 *.zip
